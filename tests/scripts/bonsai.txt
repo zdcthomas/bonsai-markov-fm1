@@ -1,0 +1,95 @@
+# Bonsai Markov, milestone 1: water two phrases, play walks, select, trim, pass days, change the weather.
+# Keys: bit 0 = F3, so C4 = 0x80, D4 = 0x200, Eb4 = 0x400, F4 = 0x1000, G4 = 0x4000, A4 = 0x10000, C5 = 0x80000.
+# Buttons: 13 REC, 11 SEQ, 6 EDIT, 3 SCL, 8 HOME, 1 OCT+. Encoders: 2 KNOB 1, 3 KNOB 2.
+300 shot
+# REC, then b3 5 6 1' (Eb G A C'), REC: the first phrase
+500 btn 13
+700 keys 0x400
+800 keys 0
+900 keys 0x4000
+1000 keys 0
+1100 keys 0x10000
+1200 keys 0
+1300 keys 0x80000
+1400 keys 0
+1600 shot
+1800 btn 13
+2100 shot
+# the same again, then b3 5 4 2 (Eb G F D)
+2400 btn 13
+2500 keys 0x400
+2600 keys 0
+2700 keys 0x4000
+2800 keys 0
+2900 keys 0x10000
+3000 keys 0
+3100 keys 0x80000
+3200 keys 0
+3300 btn 13
+3600 btn 13
+3700 keys 0x400
+3800 keys 0
+3900 keys 0x4000
+4000 keys 0
+4100 keys 0x1000
+4200 keys 0
+4300 keys 0x200
+4400 keys 0
+4500 btn 13
+# an empty can, and HOME puts a can down
+4800 btn 13
+4900 btn 13
+5100 btn 13
+5200 keys 0x80
+5250 keys 0
+5300 btn 8
+7500 shot
+# walks: from C, then from G
+7600 keys 0x80
+7700 keys 0
+9000 shot
+9600 keys 0x4000
+9700 keys 0
+11000 shot
+# KNOB 1 to a branch, EDIT arms, EDIT trims; the trunk refuses
+11200 enc 2 3
+11500 shot
+11600 btn 6
+11800 shot
+12000 btn 6
+12300 shot
+12400 enc 2 -2
+12500 btn 6
+12700 shot
+# days: SEQ four times (a dream a day while there is water)
+14200 btn 11
+14600 btn 11
+15000 btn 11
+15400 btn 11
+15700 shot
+# the weather: KNOB 2 to WIND, a walk; SCL: two-note phrases; on to STORM, three days (two dreams each)
+17000 enc 3 3
+17200 keys 0x1000
+17300 keys 0
+18500 btn 3
+18700 enc 3 3
+19000 btn 11
+19400 btn 11
+19800 btn 11
+20100 shot
+# SUN: thirsty days until the tree forgets
+23000 enc 3 -5
+23200 btn 11
+23600 btn 11
+24000 btn 11
+24400 btn 11
+24800 btn 11
+25200 btn 11
+25600 shot
+26000 keys 0x80
+26100 keys 0
+27500 btn 1
+27600 keys 0x80
+27700 keys 0
+29000 shot
+29500 end

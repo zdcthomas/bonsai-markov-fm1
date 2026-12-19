@@ -4,7 +4,7 @@
 # (both boards write the same build/ intermediates; the tests expect the FM-1 binaries):
 #   BOARD=smk37 sh build.sh; BOARD=smk37 MODEL=elite sh build.sh; BOARD=smk37 MODEL=mke sh build.sh; sh build.sh
 #   sh tests/run_tests.sh
-# The FM-1 app on the host (tests/run_host.sh), MIDI and the SMK-37 on the host (tests/scripts), the flash map, the
+# Bonsai's model (tests/bonsai_test.c) and its host script, the FM-1 app on the host (tests/run_host.sh), MIDI and the SMK-37 on the host (tests/scripts), the flash map, the
 # update path (ota.c, the loader, tools/fm1_install.py; from the fm1-to-smk37 kit's reference layer,
 # genkigenki/sloop-fm1 smk37) and the packages.
 set -e
@@ -18,6 +18,9 @@ run() { echo "== $1"; shift; "$@" || fail=1; }
 
 [ -f build/dinghy.fwsc ] || { echo "run ./build.sh first"; exit 1; }
 
+$CC -Ifirmware/src -o "$OUT/bonsai_test" tests/bonsai_test.c firmware/src/bonsai.c -lm
+run "Bonsai model (bonsai.c): the worked example's odds, dreams, trim, dry days, count^k, 200000 random actions" "$OUT/bonsai_test"
+run "Bonsai on the host: water two phrases, walks, select, trim, days, the weather" sh tests/run_host.sh tests/scripts/bonsai.txt
 run "FM-1 app on the host: the default script plays, screens and sound" sh tests/run_host.sh
 run "SMK-37 app on the host: the default script" env BOARD=smk37 sh tests/run_host.sh
 run "FM-1 MIDI: USB, the TRS jack, a clock, the channel" sh tests/run_host.sh tests/scripts/midi.txt
