@@ -1,13 +1,15 @@
-# 0.6's basics: the GLOBAL page (GLO = 7 on the FM-1), the click, PLAY on our own tempo, a MIDI clock taking over
-# (SYNC AUTO), pitch bend, the sustain pedal, CC 7, all notes off
-500 btn 7
-700 enc 5 1
-900 enc 4 -20
-1000 shot
-1100 btn 12
+# Dinghy 0.6's basics under Bonsai Markov: the GLOBAL page (GLO = 7 held 0.6 s; KNOB 1 picks the row, KNOB 2 changes
+# it), the click, PLAY on the weather's tempo, a MIDI clock taking over (SYNC AUTO), pitch bend, the sustain pedal,
+# CC 7, all notes off
+500 btndown 7
+1200 btnup 7
+1300 enc 2 2
+1400 enc 3 1
+1500 shot
+1600 btn 12
 2600 shot
 3000 btn 12
-3200 btn 7
+3200 btn 8
 # a master at 128 BPM over USB: START, clocks
 3500 midi 0xFA 0 0
 3500 clock 128 240

@@ -1,4 +1,76 @@
-<p align="center"><img src="assets/logo.svg" width="96" alt="Dinghy"></p>
+# Bonsai Markov
+
+**A generative-music instrument for the M-VAVE FM-1: a bonsai that is a Markov chain of notes.**
+
+You water the tree with phrases, and each phrase grows or thickens the branches along its path. A key walks the tree
+from the trunk, picks a branch at every fork by how often you taught it, and plays what it finds, transposed to that
+key. Days pass: the tree dreams new branches while it has water and forgets its least-used ones when it is dry. The
+weather changes how the walks choose and how fast they play. The tree, its pot and your settings are kept in flash.
+
+Under the walks the weather plays a backdrop from the chord loop in the tree's pot: a pad, drums, rain, wind or
+thunder. The screen is the room the tree stands in: the window shows the time of day and the weather.
+
+This is a fork of [Dinghy](https://github.com/zvenson/dinghy) (zvenson), the base firmware for building your own on:
+everything below the line is Dinghy's own README and still holds for this fork (the build, the host mode, the
+tests, updates, the USB rescue with **OCT-** held at power-on, MIDI, USB audio). What the fork adds:
+
+```
+firmware/src/bonsai.c, .h     <- the model: the tree, the walks, days, the pot's chord loop, saving. No hardware in it
+firmware/src/bonsai_snd.h     <- the sound, all of it in the audio interrupt: FM walks, pad, drums, textures
+firmware/src/bonsai_draw.h    <- the screen as one picture in RAM; only the rectangle that changed is sent
+firmware/src/bonsai_scene.h   <- the tree, the pot screen, the GLOBAL page, the two text lines
+firmware/src/bonsai_room.h    <- the room, the window's sky and weather, the watering can
+firmware/src/dinghy.c         <- the panel, and what holds it together, on Dinghy's platform
+tests/bonsai_test.c           <- the model's tests; tests/scripts/bonsai*.txt run the instrument on the host
+```
+
+### The controls
+
+| | The tree | The pot (GLO) | The can (REC) |
+| --- | --- | --- | --- |
+| Keys | a walk from that root | the stone's degree (on +: add a stone) | a note into the can |
+| KNOB 1 | select a branch | select a stone or the + place | |
+| KNOB 2 | the weather | the object = the degree (on +: add) | |
+| KNOB 3 | backdrop: off, pad, beat, pad + beat | the material = the chord's colour | |
+| KNOB 4 | backdrop level 0..10 | the length: 1, 2 or 4 bars | |
+| PRESETS | the MIDI channel | a soil: a loop to start from | |
+| EDIT | twice: trim the branch | twice: remove the stone | take the last note out |
+| REC | pick up the can | | pour it on the tree |
+| SEQ | a day: dream or dry | a day | |
+| SCL | one note or two per branch | | |
+| GLO | tap: the pot | tap: the tree | |
+| HOME | cancel | back to the tree | put the can down |
+
+Everywhere: **PLAY** starts and stops the backdrop (a day passes every 16 bars while it plays), **OCT- / OCT+** the
+walks' octave, **MASTER** the volume. **GLO held for 0.6 s** opens the GLOBAL page (Dinghy's, moved there because a
+tap on GLO is the pot): KNOB 1 picks a row, KNOB 2 changes it: MIDI channel, sync, click, dreams on / off, dreams
+sprout by count / evenly, grafts on / off, VIBE LINK; HOME or GLO goes back. The tempo is the weather's (or a MIDI
+master's: the backdrop follows a MIDI clock), so Dinghy's tempo and tap tempo are gone.
+
+### What is kept, and what it costs
+
+The tree (its branches with their counts and dreams, the order of the forks), the water, the day, the weather, one
+or two notes a branch, the octave, the root, the three switches and the pot's loop are saved 3 s after the last
+change, when nothing sounds and the transport is stopped (an erase stalls the sound): never while the backdrop plays,
+so stop it before switching off. Saves alternate between two blobs with a running number; a save that is cut off by
+the power leaves the one before it readable. The record carries a version; a missing, damaged or newer record starts
+a seedling.
+
+Measured in fm1-emu with `FM1_STRICT=1` (`perf[]` in dinghy.c, read from a RAM dump): the audio interrupt takes at
+most 0.81 ms of its 5.8 ms in the worst case (storm, pad + beat, a walk on four voices); a full screen is 88 ms over
+SPI, the room without the two text lines 75 ms, the window's glass alone 11 ms (sent 4 to 10 times a second, by the
+weather), a marker or a ring a few ms.
+
+| | |
+| --- | --- |
+| **Its own identity** | Package `build/bonsai.fwsc`, identity `FM-1_96N` (a dev build is `FM-1_960`; SMK-37: `SMK-37 Pro_96N`), the name BONSAI on the rescue, crash and update screens. Installers and the Firmware Hub treat it as an FM-1 firmware of the Felucca family, like Dinghy. |
+| **Its own data** | Store magic `BNSI`, backup tag `BM`, SMK-37 owner tag `BONSAI`: it never reads Dinghy's or another fork's saves as its own, and they never read its. |
+
+Dinghy's credits and licence apply unchanged: GPL-3.0-only, on [Felucca](https://github.com/hugelton/Felucca) by Leo
+Kuroshita (Hügelton Instruments) and [SLOOP](https://github.com/isod89/sloop-fm1) (isod89); see
+[LICENSING.md](LICENSING.md). Dinghy's logo marks Dinghy itself and is not used for this fork.
+
+---
 
 # Dinghy
 
@@ -112,8 +184,8 @@ are read there too: change the text, add a knob ([docs/API.md](docs/API.md) has 
 ### 5. Onto the FM-1
 
 ```sh
-./build.sh                                       # -> build/dinghy.fwsc (fails on what would brick the FM-1)
-python3 tools/fm1_install.py build/dinghy.fwsc   # over USB; asks before it writes, restarts into your build
+./build.sh                                       # -> build/bonsai.fwsc (fails on what would brick the FM-1)
+python3 tools/fm1_install.py build/bonsai.fwsc   # over USB; asks before it writes, restarts into your build
 python3 tools/fm1_install.py --info              # what runs on the connected FM-1
 ```
 

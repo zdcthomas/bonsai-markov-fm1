@@ -11,20 +11,47 @@
  *              that falls exactly on a border may go the other way.
  *   the walk   the last walk's path is cut where a branch of it is removed (ids are reused; the JS keeps it as it was)
  *   root       key mod 12 also for keys below middle C (the FM-1's keys start at F3)
- * Not here (later milestones): the pot's chord loop, the backdrop, swing. */
+ *   the pot    knobs step a stone's fields by one (the JS's stoneStep); bonsai_stone_set takes -1 / 0 for "leave it"
+ *   saving     not in the JS (it has no storage): bonsai_pack / bonsai_unpack below
+ * The backdrop's tables are here (BN_BACKDROP); its sound and its clock are the app's. */
 #include "bonsai.h"
 
 static const uint8_t BN_SCALE[7] = {0, 2, 3, 5, 7, 9, 10};      /* dorian */
 
 /* k, stop, bpm, water a day, the chance of a graft, dreams a day: the JS table (graft * 2^32, rounded up) */
 const bn_weather_t BN_WEATHER[BN_NWEATHER] = {
-    {"CALM", BN_K_1, 10, 96, 15, 1, 644245095u},                /* 0.15 */
-    {"SUN", BN_K_2, 8, 112, 30, 1, 214748365u},                 /* 0.05 */
-    {"RAIN", BN_K_1, 6, 92, -25, 1, 644245095u},
-    {"WIND", BN_K_HALF, 10, 104, 20, 1, 1717986919u},           /* 0.4 */
-    {"FOG", BN_K_1, 40, 80, 8, 1, 429496730u},                  /* 0.1 */
-    {"FROST", BN_K_1_5, 15, 70, 0, 0, 429496730u},
-    {"STORM", BN_K_035, 5, 128, -35, 2, 2362232013u},           /* 0.55 */
+    {"CALM", BN_K_1, 10, 96, 15, 1, 644245095u, 0},             /* 0.15 */
+    {"SUN", BN_K_2, 8, 112, 30, 1, 214748365u, 0},              /* 0.05 */
+    {"RAIN", BN_K_1, 6, 92, -25, 1, 644245095u, 0},
+    {"WIND", BN_K_HALF, 10, 104, 20, 1, 1717986919u, 25},       /* 0.4 */
+    {"FOG", BN_K_1, 40, 80, 8, 1, 429496730u, 0},               /* 0.1 */
+    {"FROST", BN_K_1_5, 15, 70, 0, 0, 429496730u, 0},
+    {"STORM", BN_K_035, 5, 128, -35, 2, 2362232013u, 40},       /* 0.55 */
+};
+/* the JS's BACKDROP: register shift, brightness, kick, snare, hat, bell, texture */
+const bn_backdrop_t BN_BACKDROP[BN_NWEATHER] = {
+    {0, 35, "................", "................", "....o.......o...", "................", BN_TEX_NONE},
+    {0, 80, "x...x...x...x...", "....x.......x...", "..o...o...o...o.", "................", BN_TEX_NONE},
+    {0, 25, "x.........x.....", "................", "................", "................", BN_TEX_RAIN},
+    {0, 50, "................", "................", "................", "................", BN_TEX_WIND},
+    {-12, 12, "x..o............", "................", "................", "................", BN_TEX_NONE},
+    {12, 60, "................", "................", "................", "x.....o.....x...", BN_TEX_NONE},
+    {0, 45, "x..x..x.x..x..x.", "....x.......x.xo", "oooooooooooooooo", "................", BN_TEX_RUMBLE},
+};
+const char *const BN_OBJECT[7] = {"ZEN STONES", "MOUND", "LANTERN", "TORII", "PAGODA", "BRIDGE", "BASIN"};
+const bn_material_t BN_MATERIAL[BN_NMAT] = {
+    {"GRANITE", "TRIAD", 3, {0, 2, 4, 0}},
+    {"CEDAR", "SUS4", 3, {0, 3, 4, 0}},
+    {"MOSS", "SUS2", 3, {0, 1, 4, 0}},
+    {"JADE", "7TH", 4, {0, 2, 4, 6}},
+    {"GOLD", "9TH", 4, {0, 2, 4, 8}},
+    {"IRON", "5TH", 3, {0, 4, 7, 0}},
+};
+const bn_soil_t BN_SOIL[BN_NSOIL] = {
+    {"LOAM", 2, {{0, BN_GRANITE, 2}, {3, BN_GRANITE, 2}}},
+    {"CLAY", 4, {{0, BN_GRANITE, 2}, {6, BN_GRANITE, 1}, {3, BN_GRANITE, 1}, {0, BN_JADE, 4}}},
+    {"SAND", 4, {{0, BN_GRANITE, 2}, {2, BN_GRANITE, 2}, {6, BN_GRANITE, 2}, {3, BN_GRANITE, 2}}},
+    {"MOSS", 2, {{3, BN_MOSS, 4}, {0, BN_GOLD, 4}}},
 };
 
 static uint32_t bn_rnd(bonsai_t *s)             /* xorshift32; the JS's rnd() is this / 2^32 */
@@ -345,6 +372,7 @@ void bonsai_init(bonsai_t *s, uint32_t seed)
     s->weather = BN_CALM;
     s->size = 1;
     s->dreams = 1;
+    bonsai_soil(s, 0);                          /* loam */
     bn_add(s, BN_NONE, &TRUNK, 1, 0, 0);
 }
 
@@ -514,4 +542,192 @@ int bonsai_consistent(const bonsai_t *s)
     }
     n = bonsai_dfs(s, order);
     return n == bonsai_alive(s);                /* all of it hangs on the trunk */
+}
+
+/* ---- the pot: the chord loop */
+static int32_t bn_mod7(int32_t d) { return d - 7 * bn_floor7(d); }
+
+void bonsai_soil(bonsai_t *s, uint32_t soil)
+{
+    uint32_t i;
+    if (soil >= BN_NSOIL) return;               /* no such soil: nothing changes */
+    for (i = 0; i < BN_SOIL[soil].n; i++) s->loop[i] = BN_SOIL[soil].loop[i];
+    s->nloop = BN_SOIL[soil].n;
+    s->soil = (uint8_t)soil;
+    s->stone_sel = 0;
+}
+void bonsai_soil_step(bonsai_t *s, int32_t dir)
+{
+    if (s->soil >= BN_NSOIL) bonsai_soil(s, dir < 0 ? BN_NSOIL - 1u : 0u);   /* from the player's own loop: the first or the last */
+    else bonsai_soil(s, (uint32_t)((int32_t)s->soil + (dir < 0 ? -1 : 1) + BN_NSOIL) % BN_NSOIL);
+}
+void bonsai_stone_select_at(bonsai_t *s, int32_t i)
+{
+    s->stone_sel = (uint8_t)bn_clamp(i, 0, s->nloop < BN_MAX_STONES ? s->nloop : s->nloop - 1);
+}
+void bonsai_stone_select(bonsai_t *s, int32_t dir) { bonsai_stone_select_at(s, (int32_t)s->stone_sel + dir); }
+int bonsai_stone_add(bonsai_t *s, int32_t deg, int32_t mat, int32_t bars)
+{
+    bn_stone_t *st;
+    if (s->nloop >= BN_MAX_STONES) return -1;
+    st = &s->loop[s->nloop];
+    st->deg = (uint8_t)bn_mod7(deg);
+    st->mat = mat >= 0 && mat < BN_NMAT ? (uint8_t)mat : BN_GRANITE;
+    st->bars = bars == 1 || bars == 2 || bars == 4 ? (uint8_t)bars : 2;
+    s->stone_sel = s->nloop++;
+    s->soil = BN_SOIL_OWN;
+    return 0;
+}
+int bonsai_stone_set(bonsai_t *s, int32_t deg, int32_t mat, int32_t bars)
+{
+    bn_stone_t *st = &s->loop[s->stone_sel], was;
+    if (s->stone_sel >= s->nloop) return -1;
+    was = *st;
+    if (deg >= 0) st->deg = (uint8_t)bn_mod7(deg);
+    if (mat >= 0 && mat < BN_NMAT) st->mat = (uint8_t)mat;
+    if (bars == 1 || bars == 2 || bars == 4) st->bars = (uint8_t)bars;
+    if (was.deg == st->deg && was.mat == st->mat && was.bars == st->bars) return 0;
+    s->soil = BN_SOIL_OWN;
+    return 1;
+}
+int bonsai_stone_step(bonsai_t *s, uint32_t field, int32_t dir)
+{
+    const bn_stone_t *st = &s->loop[s->stone_sel];
+    if (s->stone_sel >= s->nloop) return -1;
+    dir = dir < 0 ? -1 : 1;
+    if (field == BN_F_DEG) return bonsai_stone_set(s, bn_mod7(st->deg + dir), -1, 0);
+    if (field == BN_F_MAT) return bonsai_stone_set(s, -1, (st->mat + dir + BN_NMAT) % BN_NMAT, 0);
+    return bonsai_stone_set(s, -1, -1, dir > 0 ? (st->bars >= 2 ? 4 : 2) : (st->bars > 2 ? 2 : 1));   /* 1, 2, 4: no wrap */
+}
+int bonsai_stone_remove(bonsai_t *s)
+{
+    uint32_t i = s->stone_sel, k;
+    if (i >= s->nloop) return -1;
+    if (s->nloop <= 1u) return -2;              /* the pot needs one stone */
+    for (k = i; k + 1u < s->nloop; k++) s->loop[k] = s->loop[k + 1u];
+    s->nloop--;
+    s->soil = BN_SOIL_OWN;
+    s->stone_sel = (uint8_t)bn_clamp(s->stone_sel, 0, s->nloop - 1);
+    return 0;
+}
+uint32_t bonsai_chord(const bn_stone_t *st, int8_t deg[4])
+{
+    const bn_material_t *m = &BN_MATERIAL[st->mat % BN_NMAT];
+    uint32_t i;
+    for (i = 0; i < m->n; i++) deg[i] = (int8_t)(st->deg + m->steps[i]);
+    return m->n;
+}
+uint32_t bonsai_loop_bars(const bonsai_t *s)
+{
+    uint32_t i, b = 0;
+    for (i = 0; i < s->nloop; i++) b += s->loop[i].bars;
+    return b;
+}
+uint32_t bonsai_stone_at(const bonsai_t *s, int32_t bar, uint32_t *offset)
+{
+    int32_t total = (int32_t)bonsai_loop_bars(s), off;
+    uint32_t i;
+    if (offset) *offset = 0;
+    if (total <= 0) return 0;
+    off = bar % total;
+    if (off < 0) off += total;
+    for (i = 0; i < s->nloop; i++) {
+        if (off < s->loop[i].bars) { if (offset) *offset = (uint32_t)off; return i; }
+        off -= s->loop[i].bars;
+    }
+    return 0;
+}
+
+/* ---- saving. Bytes, little endian, no padding, so the record is the same on the chip and on the host:
+ *   0  'B' 'N'     2  BN_SAVE_VER     3  bit 0 dreams, 1 dreams placed evenly, 2 grafts, 3 two-note branches
+ *   4  rng (4)     8  day (4)         12 water   13 weather   14 root   15 octave   16 selected
+ *   17 branches that follow           18 stones  19 soil      20 the stone selected
+ *   21 the loop, 8 x (degree | material << 3 | bars code << 6: 0 1 2 = 1 2 4 bars)        29..31  0
+ *   32 the branches, depth-first (a branch after the one it hangs on, forks in their order), 15 bytes each:
+ *      id, parent, count (4), the day it grew (4), bit 0 a dream | bit 1 two notes, degree length degree length
+ * Reading checks every field and then the tree's invariant: a record that does not hold is refused whole. */
+static void bn_put32(uint8_t *p, uint32_t v) { p[0] = (uint8_t)v; p[1] = (uint8_t)(v >> 8); p[2] = (uint8_t)(v >> 16); p[3] = (uint8_t)(v >> 24); }
+static uint32_t bn_get32(const uint8_t *p) { return p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24; }
+
+uint32_t bonsai_pack(const bonsai_t *s, uint8_t buf[BN_SAVE_MAX])
+{
+    uint8_t order[BN_MAX_NODES], *p = buf;
+    uint32_t n = bonsai_dfs(s, order), i;
+    for (i = 0; i < BN_SAVE_HEAD; i++) p[i] = 0;
+    p[0] = 'B'; p[1] = 'N'; p[2] = BN_SAVE_VER;
+    p[3] = (uint8_t)((s->dreams ? 1u : 0u) | (s->sprout_even ? 2u : 0u) | (s->grafts ? 4u : 0u) | (s->size == 2u ? 8u : 0u));
+    bn_put32(p + 4, s->rng);
+    bn_put32(p + 8, s->day);
+    p[12] = (uint8_t)s->water; p[13] = s->weather; p[14] = s->root; p[15] = (uint8_t)s->octave; p[16] = s->selected;
+    p[17] = (uint8_t)n; p[18] = s->nloop; p[19] = s->soil; p[20] = s->stone_sel;
+    for (i = 0; i < BN_MAX_STONES && i < s->nloop; i++)
+        p[21u + i] = (uint8_t)(s->loop[i].deg | s->loop[i].mat << 3 | (s->loop[i].bars == 4u ? 2u : s->loop[i].bars == 2u ? 1u : 0u) << 6);
+    p += BN_SAVE_HEAD;
+    for (i = 0; i < n; i++, p += BN_SAVE_NODE) {
+        const bn_node_t *a = &s->n[order[i]];
+        p[0] = order[i]; p[1] = a->parent;
+        bn_put32(p + 2, (uint32_t)a->c);
+        bn_put32(p + 6, a->born);
+        p[10] = (uint8_t)((a->dream ? 1u : 0u) | (a->nph == 2u ? 2u : 0u));
+        p[11] = (uint8_t)a->ph[0].d; p[12] = a->ph[0].l;
+        p[13] = a->nph == 2u ? (uint8_t)a->ph[1].d : 0; p[14] = a->nph == 2u ? a->ph[1].l : 0;
+    }
+    return (uint32_t)(p - buf);
+}
+
+static int bn_unpack(bonsai_t *s, const uint8_t *p, uint32_t len)
+{
+    const uint8_t *head = p;
+    uint32_t n, i;
+    if (len < BN_SAVE_HEAD || p[0] != 'B' || p[1] != 'N' || p[2] != BN_SAVE_VER) return -1;
+    n = p[17];
+    if (!n || n > BN_MAX_NODES || len != BN_SAVE_HEAD + n * BN_SAVE_NODE) return -1;
+    if (p[3] > 15u || p[12] > 100u || p[13] >= BN_NWEATHER || p[14] > 11u || (int8_t)p[15] < -2 || (int8_t)p[15] > 2) return -1;
+    if (!p[18] || p[18] > BN_MAX_STONES || (p[19] >= BN_NSOIL && p[19] != BN_SOIL_OWN)) return -1;
+    if (p[20] > (p[18] < BN_MAX_STONES ? p[18] : p[18] - 1u) || p[29] || p[30] || p[31]) return -1;
+    s->dreams = p[3] & 1u; s->sprout_even = p[3] >> 1 & 1u; s->grafts = p[3] >> 2 & 1u; s->size = p[3] & 8u ? 2 : 1;
+    s->rng = bn_get32(p + 4);
+    if (!s->rng) return -1;
+    s->day = bn_get32(p + 8);
+    s->water = p[12]; s->weather = p[13]; s->root = p[14]; s->octave = (int8_t)p[15];
+    s->nloop = p[18]; s->soil = p[19]; s->stone_sel = p[20];
+    for (i = 0; i < BN_MAX_STONES; i++) {
+        uint32_t b = p[21u + i];
+        if (i >= s->nloop) { if (b) return -1; continue; }
+        if ((b & 7u) > 6u || (b >> 3 & 7u) >= BN_NMAT || (b >> 6) > 2u) return -1;
+        s->loop[i].deg = b & 7u; s->loop[i].mat = b >> 3 & 7u; s->loop[i].bars = (uint8_t)(1u << (b >> 6));
+    }
+    s->n[0].alive = 0;                          /* (bonsai_init grew a trunk: the record brings its own) */
+    p += BN_SAVE_HEAD;
+    for (i = 0; i < n; i++, p += BN_SAVE_NODE) {
+        uint32_t id = p[0], parent = p[1];
+        bn_node_t *a;
+        if (id >= BN_MAX_NODES || s->n[id].alive || p[10] > 3u || !p[12]) return -1;
+        if (i == 0 ? (id != 0u || parent != BN_NONE) : (parent >= BN_MAX_NODES || !s->n[parent].alive)) return -1;
+        if (i && (s->n[parent].nkids >= BN_MAX_KIDS || s->n[parent].depth >= BN_MAX_DEPTH)) return -1;
+        a = &s->n[id];
+        a->alive = 1;
+        a->parent = (uint8_t)parent;
+        a->depth = i ? (uint8_t)(s->n[parent].depth + 1u) : 0;
+        a->c = (int32_t)bn_get32(p + 2);
+        a->born = bn_get32(p + 6);
+        a->dream = p[10] & 1u;
+        a->nph = p[10] & 2u ? 2 : 1;
+        a->ph[0].d = (int8_t)p[11]; a->ph[0].l = p[12];
+        a->ph[1].d = (int8_t)p[13]; a->ph[1].l = p[14];
+        if (a->c < 0 || (a->nph == 2u ? !p[14] : (p[13] || p[14]))) return -1;
+        if ((int8_t)p[11] < -64 || (int8_t)p[11] > 64 || (int8_t)p[13] < -64 || (int8_t)p[13] > 64) return -1;   /* (far past any key) */
+        a->nkids = 0;
+        if (i) s->n[parent].kids[s->n[parent].nkids++] = (uint8_t)id;
+    }
+    s->selected = head[16];
+    return bonsai_consistent(s) ? 0 : -1;
+}
+int bonsai_unpack(bonsai_t *s, const uint8_t *buf, uint32_t n)
+{
+    uint32_t seed = s->rng;
+    bonsai_init(s, seed);
+    if (!bn_unpack(s, buf, n)) return 0;
+    bonsai_init(s, seed);
+    return -1;
 }

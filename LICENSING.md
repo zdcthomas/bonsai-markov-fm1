@@ -15,6 +15,7 @@ complete source under the same licence too.
 | From OberVave: the storage (blobs, slots), `LCD_IDLE`, the SMK-37 wiring of `platform.c`, `store.h`, the pad event queue in `smk_input.h`, `tests/smk_flash_test.c`, `tests/run_tests.sh`, the CI workflow | Copyright (C) 2026 zvenson |
 | From OberVave (0.6): `firmware/src/kit_clock.h` (the MIDI clock lock), `kit_midi.h`, `kit_backup.h`, `kit_link.h`, `kit_mirror.h` and the mirror hooks in `lcd.c`, `MIDI_RT_HOOK` in `usb.c` and `midi_uart.c`; `tests/clock_sync_test.py`, `tests/backup_test.c` | Copyright (C) 2026 zvenson; the backup asked for by dmochen (zvenson/obervave#15) |
 | The app `firmware/src/dinghy.c`, the wiring `platform.c`, the host mode `tests/`, the docs | zvenson |
+| Bonsai Markov (this fork of Dinghy): the model `firmware/src/bonsai.c`, `bonsai.h`, the instrument in `firmware/src/dinghy.c` and `firmware/src/bonsai_*.h`, `tests/bonsai_test.c`, `tests/scripts/bonsai*.txt` | the fork's authors, GPL-3.0-only, on Dinghy's app and host mode (zvenson) |
 
 ## Third-party material
 

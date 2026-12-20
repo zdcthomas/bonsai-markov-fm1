@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Bonsai Markov's model on the host (firmware/src/bonsai.c): the worked example, the weights, a trim, a dry day,
- * and a long random run that checks the invariant (count >= the children's counts) and the pool after every action.
+ * the pot's chord loop, saving (pack, unpack, the same tree; damaged records), and a long random run that checks the invariant (count >= the children's counts) and the pool after every action.
  *   cc -Ifirmware/src -o build/host/bonsai_test tests/bonsai_test.c firmware/src/bonsai.c -lm && build/host/bonsai_test */
 #include <math.h>
 #include <stdio.h>
@@ -204,12 +204,179 @@ static void stress(uint32_t seed, uint32_t actions, uint32_t *peak)
     if (bad) { printf("  FAIL stress seed %u at action %u\n", seed, i); fails++; }
 }
 
+/* the pot's chord loop: the soils, select, add, step, set, remove, the chords, which stone sounds in a bar */
+static void pot(void)
+{
+    bonsai_t s;
+    int8_t d[4];
+    uint32_t off, i;
+    bonsai_init(&s, 7);
+    CHECK(s.nloop == 2 && s.soil == 0 && s.stone_sel == 0 && bonsai_loop_bars(&s) == 4);   /* loam: 1 and 4, two bars each */
+    CHECK(s.loop[0].deg == 0 && s.loop[1].deg == 3 && s.loop[0].mat == BN_GRANITE && s.loop[1].bars == 2);
+    CHECK(bonsai_chord(&s.loop[1], d) == 3 && d[0] == 3 && d[1] == 5 && d[2] == 7);          /* 4: a triad on the 4th degree */
+    CHECK(bonsai_stone_at(&s, 0, &off) == 0 && off == 0 && bonsai_stone_at(&s, 1, &off) == 0 && off == 1);
+    CHECK(bonsai_stone_at(&s, 2, &off) == 1 && off == 0 && bonsai_stone_at(&s, 7, &off) == 1 && off == 1);
+    CHECK(bonsai_stone_at(&s, -1, &off) == 1 && off == 1 && bonsai_stone_at(&s, 4000, &off) == 0 && off == 0);
+    bonsai_soil_step(&s, 1);                    /* clay: 1, b7, 4, 1 in jade */
+    CHECK(s.soil == 1 && s.nloop == 4 && bonsai_loop_bars(&s) == 8 && s.loop[3].mat == BN_JADE);
+    CHECK(bonsai_chord(&s.loop[3], d) == 4 && d[3] == 6);
+    bonsai_stone_select(&s, 1);                 /* stone 2: b7, the basin; cedar = sus4 */
+    CHECK(s.stone_sel == 1 && s.loop[1].deg == 6);
+    CHECK(bonsai_stone_step(&s, BN_F_MAT, 1) == 1 && s.loop[1].mat == BN_CEDAR && s.soil == BN_SOIL_OWN);
+    CHECK(bonsai_chord(&s.loop[1], d) == 3 && d[0] == 6 && d[1] == 9 && d[2] == 10);
+    bonsai_stone_select(&s, 3);                 /* past the last stone: the "+" place, and no further */
+    CHECK(s.stone_sel == 4);
+    bonsai_stone_select(&s, 5);
+    CHECK(s.stone_sel == 4);
+    CHECK(bonsai_stone_step(&s, BN_F_DEG, 1) == -1 && bonsai_stone_remove(&s) == -1 && bonsai_stone_set(&s, 2, -1, 0) == -1);
+    CHECK(bonsai_stone_add(&s, 3, -1, 0) == 0 && s.nloop == 5 && s.stone_sel == 4);         /* a 4 (the torii), granite, 2 bars */
+    CHECK(s.loop[4].deg == 3 && s.loop[4].mat == BN_GRANITE && s.loop[4].bars == 2);
+    CHECK(bonsai_stone_step(&s, BN_F_BARS, 1) == 1 && s.loop[4].bars == 4 && bonsai_loop_bars(&s) == 12);
+    CHECK(bonsai_stone_step(&s, BN_F_BARS, 1) == 0 && s.loop[4].bars == 4);                 /* 1, 2, 4: no further */
+    CHECK(bonsai_stone_step(&s, BN_F_BARS, -1) == 1 && bonsai_stone_step(&s, BN_F_BARS, -1) == 1 && s.loop[4].bars == 1);
+    CHECK(bonsai_stone_step(&s, BN_F_BARS, -1) == 0);
+    CHECK(bonsai_stone_step(&s, BN_F_DEG, -1) == 1 && s.loop[4].deg == 2);
+    for (i = 0; i < 7; i++) bonsai_stone_step(&s, BN_F_DEG, 1);                             /* seven degrees, round */
+    CHECK(s.loop[4].deg == 2);
+    for (i = 0; i < BN_NMAT; i++) bonsai_stone_step(&s, BN_F_MAT, -1);
+    CHECK(s.loop[4].mat == BN_GRANITE);
+    CHECK(bonsai_stone_set(&s, 9, BN_IRON, 2) == 1 && s.loop[4].deg == 2 && s.loop[4].mat == BN_IRON && s.loop[4].bars == 2);
+    CHECK(bonsai_stone_set(&s, 2, -1, 0) == 0);                                             /* the same again: stays */
+    CHECK(bonsai_chord(&s.loop[4], d) == 3 && d[1] == 6 && d[2] == 9);                      /* an open fifth: 1 5 8 */
+    while (s.nloop < BN_MAX_STONES) CHECK(bonsai_stone_add(&s, s.nloop, BN_GOLD, 1) == 0);
+    CHECK(bonsai_stone_add(&s, 0, 0, 1) == -1 && s.nloop == 8 && s.stone_sel == 7);         /* eight at most */
+    bonsai_stone_select(&s, 1);
+    CHECK(s.stone_sel == 7);                    /* a full pot has no "+" place */
+    bonsai_stone_select_at(&s, 2);
+    CHECK(bonsai_stone_remove(&s) == 0 && s.nloop == 7 && s.stone_sel == 2 && s.loop[2].mat == BN_JADE);
+    while (s.nloop > 1) { bonsai_stone_select_at(&s, s.nloop - 1); CHECK(bonsai_stone_remove(&s) == 0); }
+    CHECK(bonsai_stone_remove(&s) == -2 && s.nloop == 1 && s.stone_sel == 0);               /* the pot needs one stone */
+    bonsai_soil_step(&s, -1);                   /* from an own loop backwards: the last soil */
+    CHECK(s.soil == 3 && s.nloop == 2 && s.loop[0].deg == 3 && s.loop[0].mat == BN_MOSS && s.loop[1].mat == BN_GOLD && s.loop[1].bars == 4);
+    bonsai_soil_step(&s, 1);
+    CHECK(s.soil == 0);
+    bonsai_soil(&s, 9);                         /* no such soil: nothing changes */
+    CHECK(s.soil == 0 && s.nloop == 2);
+    CHECK(BN_BACKDROP[BN_FOG].shift == -12 && BN_BACKDROP[BN_FROST].bell[0] == 'x' && BN_BACKDROP[BN_STORM].tex == BN_TEX_RUMBLE);
+    CHECK(BN_WEATHER[BN_WIND].swing == 25 && BN_WEATHER[BN_STORM].swing == 40);
+}
+
+/* saving: what bonsai_pack writes, bonsai_unpack reads back as the same tree, and the two then live the same life */
+static int same(const bonsai_t *a, const bonsai_t *b)
+{
+    uint32_t i, k;
+    if (a->rng != b->rng || a->day != b->day || a->water != b->water || a->weather != b->weather || a->size != b->size ||
+        a->root != b->root || a->selected != b->selected || a->octave != b->octave || a->dreams != b->dreams ||
+        a->sprout_even != b->sprout_even || a->grafts != b->grafts || a->nloop != b->nloop || a->soil != b->soil ||
+        a->stone_sel != b->stone_sel) return 0;
+    for (i = 0; i < a->nloop; i++)
+        if (a->loop[i].deg != b->loop[i].deg || a->loop[i].mat != b->loop[i].mat || a->loop[i].bars != b->loop[i].bars) return 0;
+    for (i = 0; i < BN_MAX_NODES; i++) {
+        const bn_node_t *x = &a->n[i], *y = &b->n[i];
+        if (x->alive != y->alive) return 0;
+        if (!x->alive) continue;
+        if (x->c != y->c || x->born != y->born || x->dream != y->dream || x->nph != y->nph || x->nkids != y->nkids ||
+            x->parent != y->parent || x->depth != y->depth) return 0;
+        for (k = 0; k < x->nph; k++)
+            if (x->ph[k].d != y->ph[k].d || x->ph[k].l != y->ph[k].l) return 0;
+        for (k = 0; k < x->nkids; k++)
+            if (x->kids[k] != y->kids[k]) return 0;
+    }
+    return 1;
+}
+static void act(bonsai_t *s, uint32_t what, uint32_t r)   /* one random action (r: more random bits) */
+{
+    bn_day_t day;
+    bn_note_t ph[16];
+    uint32_t n, k;
+    switch (what % 16u) {
+    case 0: case 1: case 2: case 3:
+        n = r % 9u;
+        for (k = 0; k < n; k++) { ph[k].d = (int8_t)((int32_t)((r >> (2u * k)) % 5u) - 1); ph[k].l = (uint8_t)(1u + (r >> k) % 4u); }
+        bonsai_water(s, ph, n, 0);
+        break;
+    case 4: case 5: case 6: bonsai_day(s, &day); break;
+    case 7: bonsai_trim(s, r % BN_MAX_NODES); break;
+    case 8: bonsai_play(s, (int32_t)(r % 40u) - 12); break;
+    case 9: bonsai_select_step(s, (int32_t)(r % 7u) - 3); break;
+    case 10: bonsai_weather_step(s, (int32_t)(r % 5u) - 2); break;
+    case 11: s->size = (uint8_t)(1u + r % 2u); s->grafts = r >> 1 & 1u; s->sprout_even = r >> 2 & 1u; s->dreams = (r >> 3 & 3u) != 0u; break;
+    case 12: bonsai_octave_step(s, (int32_t)(r % 3u) - 1); break;
+    case 13: bonsai_stone_select(s, (int32_t)(r % 5u) - 2); if (r & 64u) bonsai_stone_add(s, (int32_t)(r >> 8), (int32_t)(r >> 12) % BN_NMAT, 1 << (r >> 16) % 3u); break;
+    case 14: bonsai_stone_step(s, r % 3u, r & 8u ? 1 : -1); if ((r & 0x70u) == 0x70u) bonsai_stone_remove(s); break;
+    default: if (r & 1u) bonsai_soil_step(s, r & 2u ? 1 : -1); break;
+    }
+}
+static void saving(void)
+{
+    static bonsai_t a, b;
+    uint8_t buf[BN_SAVE_MAX], bad[BN_SAVE_MAX];
+    uint32_t seed, i, n, most = 0, trees = 0, refused = 0, taken = 0;
+    bonsai_init(&a, 5);                         /* a seedling: the head and the trunk */
+    n = bonsai_pack(&a, buf);
+    CHECK(n == BN_SAVE_HEAD + BN_SAVE_NODE && buf[0] == 'B' && buf[1] == 'N' && buf[2] == BN_SAVE_VER);
+    bonsai_init(&b, 99);
+    CHECK(bonsai_unpack(&b, buf, n) == 0 && same(&a, &b));
+    for (seed = 1; seed <= 30; seed++) {
+        tr = seed * 2246822519u + 7u;
+        bonsai_init(&a, seed);
+        for (i = 0; i < 400; i++) {
+            uint32_t what = trnd(), r = trnd(), k;
+            act(&a, what, r);
+            if (i % 20u != 19u) continue;
+            n = bonsai_pack(&a, buf);           /* save, load, compare ... */
+            if (n > most) most = n;
+            CHECK(n <= BN_SAVE_MAX && n == BN_SAVE_HEAD + BN_SAVE_NODE * bonsai_alive(&a));
+            bonsai_init(&b, 1);
+            CHECK(bonsai_unpack(&b, buf, n) == 0);
+            CHECK(same(&a, &b) && bonsai_consistent(&b));
+            trees++;
+            for (k = 0; k < 40; k++) {          /* ... and the copy goes on exactly as the tree does */
+                uint32_t w2 = trnd(), r2 = trnd();
+                act(&a, w2, r2); act(&b, w2, r2);
+                if (w2 % 16u == 8u) CHECK(a.walk.nnotes == b.walk.nnotes && a.walk.npath == b.walk.npath &&
+                                          !memcmp(a.walk.notes, b.walk.notes, a.walk.nnotes * sizeof a.walk.notes[0]));
+            }
+            CHECK(same(&a, &b));
+        }
+    }
+    printf("  %u trees packed, unpacked and compared (the most: %u of %u bytes), each lived on 40 actions beside its copy\n",
+           trees, most, (unsigned)BN_SAVE_MAX);
+    CHECK(most > BN_SAVE_HEAD + 60u * BN_SAVE_NODE);
+
+    /* a record that is not one: refused whole, and the tree is a seedling then */
+    n = bonsai_pack(&a, buf);
+    CHECK(bonsai_unpack(&b, buf, n - 1) == -1 && bonsai_alive(&b) == 1 && bonsai_consistent(&b) && b.nloop == 2);
+    CHECK(bonsai_unpack(&b, buf, n + 1) == -1 && bonsai_unpack(&b, buf, 0) == -1 && bonsai_unpack(&b, buf, 8) == -1);
+    memcpy(bad, buf, n); bad[2] = BN_SAVE_VER + 1;             /* a later format */
+    CHECK(bonsai_unpack(&b, bad, n) == -1 && bonsai_alive(&b) == 1);
+    memcpy(bad, buf, n); bad[0] = 'X';
+    CHECK(bonsai_unpack(&b, bad, n) == -1);
+    memcpy(bad, buf, n); bad[13] = BN_NWEATHER;                /* no such weather */
+    CHECK(bonsai_unpack(&b, bad, n) == -1);
+    memcpy(bad, buf, n); bad[BN_SAVE_HEAD + 2] = 0; bad[BN_SAVE_HEAD + 3] = 0; bad[BN_SAVE_HEAD + 4] = 0; bad[BN_SAVE_HEAD + 5] = 0;
+    CHECK(a.n[0].c == 0 || bonsai_unpack(&b, bad, n) == -1);   /* the trunk's count gone: the invariant fails */
+    memset(bad, 0xFF, sizeof bad);                             /* an erased sector */
+    CHECK(bonsai_unpack(&b, bad, BN_SAVE_MAX) == -1 && bonsai_alive(&b) == 1);
+    tr = 12345;
+    for (i = 0; i < 20000; i++) {               /* damage: whatever is read back is either refused or a sound tree */
+        uint32_t k, flips = 1u + trnd() % 3u;
+        memcpy(bad, buf, n);
+        for (k = 0; k < flips; k++) bad[trnd() % n] ^= (uint8_t)(1u << trnd() % 8u);
+        if (bonsai_unpack(&b, bad, n) == 0) { taken++; CHECK(bonsai_consistent(&b)); act(&b, 8, trnd()); act(&b, 4, 0); CHECK(bonsai_consistent(&b)); }
+        else { refused++; CHECK(bonsai_alive(&b) == 1 && bonsai_consistent(&b)); }
+    }
+    printf("  20000 damaged records: %u refused, %u read as another sound tree (the store's CRC catches those)\n", refused, taken);
+}
+
 int main(void)
 {
     uint32_t seed, peak = 0, total = 0;
     printf("the worked example\n"); example();
     printf("dreams\n"); dreams();
     printf("weights\n"); weights(); big_counts();
+    printf("the pot\n"); pot();
+    printf("saving\n"); saving();
     for (seed = 1; seed <= 40; seed++) { stress(seed, 5000, &peak); total += 5000; }
     printf("stress: %u random actions over 40 seeds, invariant and pool checked after each; most branches alive %u of %u\n",
            total, peak, BN_MAX_NODES);

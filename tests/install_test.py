@@ -363,21 +363,22 @@ def smk():
             image, n = I.deinterleave(raw)
             ok(not I.package_damage(image) and I.product_of(raw) == "SMK-37 Pro_" + old.stem[-3:],
                f"stock {old.name}: {n} blocks, identity {I.product_of(raw)}, CRCs ok")
-    clean = ROOT / "build/dinghy.fwsc"
+    clean = ROOT / "build/bonsai.fwsc"
     if clean.exists():
         raw = clean.read_bytes()
         image, n = I.deinterleave(raw)
-        ok(n == 20 and image == I.logical_image(raw) and not I.package_damage(image) and I.product_of(raw).startswith("FM-1_"),
+        ok(n == 20 and image == I.logical_image(raw) and not I.package_damage(image) and I.product_of(raw).startswith("FM-1_96")
+           and I.OWN_LOADER_RE.fullmatch("ota-" + I.product_of(raw)) and I.same_keyboard("FM-1_015", I.product_of(raw)),
            f"FM-1 package {clean.name} still parses: 20 blocks, {I.product_of(raw)}")
 
 
 def against_js():
-    clean = ROOT / "build/dinghy.fwsc"
-    for f in [clean, *sorted((ROOT / "build").glob("dinghy*-smk37*.fwsc"))]:   # (every package built)
+    clean = ROOT / "build/bonsai.fwsc"
+    for f in [clean, *sorted((ROOT / "build").glob("bonsai*-smk37*.fwsc"))]:   # (every package built)
         if f.exists():
             ok(I.LOADER_MARK in f.read_bytes(), f"{f.name} carries the Felucca loader marker")
     if not shutil.which("node") or not clean.exists() or not (ROOT / "web/fm1pkg.js").exists():
-        print("logical image vs fm1pkg.js: skipped (needs node, web/fm1pkg.js and build/dinghy.fwsc; Dinghy has no web/)")
+        print("logical image vs fm1pkg.js: skipped (needs node, web/fm1pkg.js and build/bonsai.fwsc; Dinghy has no web/)")
         return
     js = ("import { logicalImage, productOf } from %r; import { readFileSync } from 'node:fs';"
           "const p = readFileSync(process.argv[1]); process.stderr.write(productOf(p));"

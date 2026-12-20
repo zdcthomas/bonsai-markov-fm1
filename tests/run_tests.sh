@@ -4,7 +4,7 @@
 # (both boards write the same build/ intermediates; the tests expect the FM-1 binaries):
 #   BOARD=smk37 sh build.sh; BOARD=smk37 MODEL=elite sh build.sh; BOARD=smk37 MODEL=mke sh build.sh; sh build.sh
 #   sh tests/run_tests.sh
-# Bonsai's model (tests/bonsai_test.c) and its host script, the FM-1 app on the host (tests/run_host.sh), MIDI and the SMK-37 on the host (tests/scripts), the flash map, the
+# Bonsai's model (tests/bonsai_test.c: the tree, the pot, saving), its host scripts (the tree; saving across a power cycle), the FM-1 app on the host (tests/run_host.sh), MIDI and the SMK-37 on the host (tests/scripts), the flash map, the
 # update path (ota.c, the loader, tools/fm1_install.py; from the fm1-to-smk37 kit's reference layer,
 # genkigenki/sloop-fm1 smk37) and the packages.
 set -e
@@ -16,11 +16,27 @@ CC="${CC:-cc} -O1 -Wall -Wno-unused-function"
 fail=0
 run() { echo "== $1"; shift; "$@" || fail=1; }
 
-[ -f build/dinghy.fwsc ] || { echo "run ./build.sh first"; exit 1; }
+[ -f build/bonsai.fwsc ] || { echo "run ./build.sh first"; exit 1; }
 
 $CC -Ifirmware/src -o "$OUT/bonsai_test" tests/bonsai_test.c firmware/src/bonsai.c -lm
-run "Bonsai model (bonsai.c): the worked example's odds, dreams, trim, dry days, count^k, 200000 random actions" "$OUT/bonsai_test"
+run "Bonsai model (bonsai.c): the worked example's odds, dreams, trim, dry days, count^k, the pot, saving, 200000 random actions" "$OUT/bonsai_test"
 run "Bonsai on the host: water two phrases, walks, select, trim, days, the weather" sh tests/run_host.sh tests/scripts/bonsai.txt
+# a power cycle: the app twice on one store file (tests/host.c DINGHY_STORE); the second start finds the first one's tree
+save_test() {
+    rm -f "$OUT/store.bin"
+    DINGHY_STORE="$OUT/store.bin" sh tests/run_host.sh tests/scripts/bonsai_save.txt > "$OUT/save1.log" || return 1
+    DINGHY_STORE="$OUT/store.bin" sh tests/run_host.sh tests/scripts/bonsai_load.txt > "$OUT/save2.log" || return 1
+    grep -q "tree: nothing saved, a seedling" "$OUT/save1.log" && grep -q "blob 0 saved (1480 B)" "$OUT/save1.log" &&
+        grep "tree loaded: save 1 in blob 0, 8 branches, day 2, water 75, RAIN" "$OUT/save2.log" &&
+        grep "blob 1 saved (1480 B)" "$OUT/save2.log"
+}
+pot_test() {
+    sh tests/run_host.sh tests/scripts/bonsai_pot.txt > "$OUT/pot.log" || return 1
+    grep "day 2: 16 bars of the transport" "$OUT/pot.log"
+}
+run "Bonsai's pot and backdrop on the host: the chord loop, PLAY, every weather's backdrop, a day after 16 bars" pot_test
+run "Bonsai's room on the host: the can rises, fills and pours, the sky through a night (SEQ, PLAY), every weather, grafts" sh tests/run_host.sh tests/scripts/bonsai_room.txt
+run "Bonsai saving on the host: a tree, a power cycle, the tree is back; the next save goes to the other blob" save_test
 run "FM-1 app on the host: the default script plays, screens and sound" sh tests/run_host.sh
 run "SMK-37 app on the host: the default script" env BOARD=smk37 sh tests/run_host.sh
 run "FM-1 MIDI: USB, the TRS jack, a clock, the channel" sh tests/run_host.sh tests/scripts/midi.txt
@@ -36,13 +52,13 @@ $CC -o "$OUT/smk_wheel_test" tests/smk_wheel_test.c
 run "SMK-37 pitch wheel: the bend is back to 0 at rest, however slowly the wheel was moved" "$OUT/smk_wheel_test"
 
 $CC -o "$OUT/ota_test" tests/ota_test.c
-run "M-UPGRADE entry (FM-1)" "$OUT/ota_test" build/dinghy.fwsc
+run "M-UPGRADE entry (FM-1)" "$OUT/ota_test" build/bonsai.fwsc
 head -c 60000 build/dinghy.bin > "$OUT/old_app.bin"
 python3 tools/fm1pkg_make.py "$OUT/old_app.bin" build/loader/ota.bin "$OUT/old.fwsc" >/dev/null
 $CC -o "$OUT/ldr_screen_test" tests/ldr_screen_test.c
 run "update loader's screen (from Skiff): UPDATE MODE, WRITING and its bar, UPDATE FAILED" "$OUT/ldr_screen_test" "$OUT"
 $CC -o "$OUT/ldr_test" tests/ldr_test.c
-run "update loader (FM-1): other app -> this build" "$OUT/ldr_test" "$OUT/old.fwsc" build/dinghy.fwsc
+run "update loader (FM-1): other app -> this build" "$OUT/ldr_test" "$OUT/old.fwsc" build/bonsai.fwsc
 
 # SMK-37: the OTA staging and the loader windows on SMK-layout packages (made here from the FM-1 binaries: only the
 # layout and the protocol are under test), then the real SMK packages
@@ -59,11 +75,11 @@ done
 $CC -DBOARD_SMK37=1 -o "$OUT/ldr_test_smk" tests/ldr_test.c
 run "update loader, SMK-37: app area 0x4000-0x9CFFF, protected ranges untouched" "$OUT/ldr_test_smk" "$OUT/smk_old.fwsc" "$OUT/smk_new.fwsc"
 found=0
-for m in ":SMK-37 Pro_99" "-elite:SMK-37 Elite_99" "-mke:MKE-P37_99"; do
-    for f in build/dinghy*-smk37${m%%:*}.fwsc; do
+for m in ":SMK-37 Pro_96" "-elite:SMK-37 Elite_96" "-mke:MKE-P37_96"; do
+    for f in build/bonsai*-smk37${m%%:*}.fwsc; do
         [ -f "$f" ] || continue
         found=1
-        v=$(echo "$f" | sed -n 's/.*dinghy-[0-9]\.\([0-9]\).*/\1/p'); v=${v:-0}
+        v=$(echo "$f" | sed -n 's/.*bonsai-[0-9]\.\([0-9]\).*/\1/p'); v=${v:-0}
         run "SMK-37 package $f: layout, identity ${m#*:}$v, the loader marker" python3 tests/smk_pkg_test.py "$f" "${m#*:}$v"
     done
 done

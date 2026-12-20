@@ -1,0 +1,100 @@
+# Bonsai Markov, the pot and the backdrop: the chord loop on the pot screen, PLAY, the weather's drums and textures.
+# Buttons: 7 GLO, 12 PLAY, 13 REC, 11 SEQ, 6 EDIT, 8 HOME. Encoders: 2..5 KNOB 1..4, 6 PRESETS.
+# first a small tree: REC, b3 5 6 1', REC; REC b3 5 4 2 REC
+300 btn 13
+400 keys 0x400
+450 keys 0
+500 keys 0x4000
+550 keys 0
+600 keys 0x10000
+650 keys 0
+700 keys 0x80000
+750 keys 0
+800 btn 13
+900 btn 13
+1000 keys 0x400
+1050 keys 0
+1100 keys 0x4000
+1150 keys 0
+1200 keys 0x1000
+1250 keys 0
+1300 keys 0x200
+1350 keys 0
+1400 btn 13
+# GLO: the pot (loam). PRESETS: clay. KNOB 1: stone 2 (b7, the basin); KNOB 3: cedar
+2000 btn 7
+2300 shot
+2400 enc 6 1
+2700 enc 2 1
+3000 enc 4 1
+3300 shot
+# KNOB 1 to the + place, key F: a 4 (the torii) is added; KNOB 4: 4 bars
+3500 enc 2 3
+3800 shot
+4000 keys 0x1000
+4100 keys 0
+4400 enc 5 1
+4700 shot
+# EDIT twice removes it again; the armed stone
+5000 btn 6
+5200 shot
+5400 btn 6
+5700 shot
+# PLAY: the loop, the playhead; a walk on C over it; back to the tree
+6000 btn 12
+6500 keys 0x80
+6600 keys 0
+8500 shot
+9000 btn 7
+9500 keys 0x80
+9600 keys 0
+10300 shot
+# the weather under it: sun, rain, wind, fog, frost, storm (KNOB 2), a walk in each
+11000 enc 3 1
+11500 keys 0x80
+11600 keys 0
+14000 enc 3 1
+14500 keys 0x4000
+14600 keys 0
+17000 enc 3 1
+17500 keys 0x80
+17600 keys 0
+20000 enc 3 1
+23000 enc 3 1
+23500 keys 0x80
+23600 keys 0
+27000 enc 3 1
+27500 keys 0x80
+27600 keys 0
+28000 keys 0x4000
+28100 keys 0
+28500 keys 0x1000
+28600 keys 0
+29000 keys 0x80
+29100 keys 0
+31000 shot
+# KNOB 3: the backdrop's style down to pad, beat, off; KNOB 4: its level
+32000 enc 4 -1
+33000 enc 4 -1
+34000 enc 4 -1
+34500 enc 4 3
+35000 enc 5 -3
+36000 shot
+# more stones in the pot
+36500 btn 7
+36600 enc 2 9
+36700 enc 3 1
+36800 enc 3 1
+36900 enc 3 1
+37000 enc 3 1
+37100 enc 4 2
+37200 enc 2 9
+37300 enc 3 1
+37500 enc 2 -3
+38000 shot
+# 16 bars after PLAY a day has passed by itself (the top line: DAY 2); then stop, and HOME to the tree
+44500 shot
+46000 btn 12
+47000 btn 8
+47500 shot
+52000 end

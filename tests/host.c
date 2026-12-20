@@ -105,21 +105,40 @@ static void lcd_blit(uint32_t x, uint32_t y, uint32_t w, uint32_t h, const uint1
 #endif
 #include "gfx.c"
 
-/* storage in RAM (lost at exit), store.h's sizes */
+/* storage in RAM (lost at exit), store.h's sizes; DINGHY_STORE=FILE keeps it in that file instead (read at the
+ * first load, written at each save): a power cycle between two runs */
 #include "store.h"
 static uint8_t host_set[SECTOR_MAX + 4], host_blob[NBLOB][SECTOR_MAX + 4], host_slot[NSLOT][SLOT_MAX + 4];
+static void host_store_file(int write)
+{
+    static int read_once;
+    const char *path = getenv("DINGHY_STORE");
+    FILE *f;
+    if (!path || (!write && read_once)) return;
+    read_once = 1;
+    if (!(f = fopen(path, write ? "wb" : "rb"))) return;
+    if (write) { fwrite(host_set, 1, sizeof host_set, f); fwrite(host_blob, 1, sizeof host_blob, f); fwrite(host_slot, 1, sizeof host_slot, f); }
+    else if (fread(host_set, 1, sizeof host_set, f) != sizeof host_set || fread(host_blob, 1, sizeof host_blob, f) != sizeof host_blob ||
+             fread(host_slot, 1, sizeof host_slot, f) != sizeof host_slot) {
+        memset(host_set, 0, sizeof host_set); memset(host_blob, 0, sizeof host_blob); memset(host_slot, 0, sizeof host_slot);
+    }
+    fclose(f);
+}
 static int host_load(uint8_t *a, uint32_t max, void *p, uint32_t n)   /* a[0] used, a[1..3] the length */
 {
+    host_store_file(0);
     if (!a[0] || n > max || (uint32_t)(a[1] | a[2] << 8 | a[3] << 16) != n) return -1;
     memcpy(p, a + 4, n);
     return 0;
 }
 static int host_save(uint8_t *a, uint32_t max, const void *p, uint32_t n, const char *what, uint32_t i)
 {
+    host_store_file(0);
     if (n > max) return -1;
     a[0] = 1; a[1] = (uint8_t)n; a[2] = (uint8_t)(n >> 8); a[3] = (uint8_t)(n >> 16);
     memcpy(a + 4, p, n);
     printf("%6u ms  %s %u saved (%u B)\n", fm1_ms, what, i, n);
+    host_store_file(1);
     return 0;
 }
 static int settings_load(void *p, uint32_t n) { return host_load(host_set, SECTOR_MAX, p, n); }

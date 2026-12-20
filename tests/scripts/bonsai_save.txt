@@ -1,0 +1,32 @@
+# Bonsai Markov, saving: build a tree, let it settle, and the tree is in the store (tests/run_tests.sh starts the app
+# again on the same store with tests/scripts/bonsai_load.txt: the power cycle).
+# REC, b3 5 6 1', REC; REC, b3 5 4 2, REC; a day (a dream); the weather to RAIN; OCT+; a walk from G
+300 btn 13
+400 keys 0x400
+500 keys 0
+600 keys 0x4000
+700 keys 0
+800 keys 0x10000
+900 keys 0
+1000 keys 0x80000
+1100 keys 0
+1300 btn 13
+1600 btn 13
+1700 keys 0x400
+1800 keys 0
+1900 keys 0x4000
+2000 keys 0
+2100 keys 0x1000
+2200 keys 0
+2300 keys 0x200
+2400 keys 0
+2500 btn 13
+2800 btn 11
+3000 enc 3 2
+3200 btn 1
+3400 keys 0x4000
+3500 keys 0
+6000 enc 2 2
+8000 shot
+# 3 s after the last change and silent: saved (the settings first, the tree a pass later)
+12000 end
