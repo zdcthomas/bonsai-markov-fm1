@@ -23,6 +23,8 @@
  *   GLOBAL (hold GLO): KNOB 1 picks a row, KNOB 2 changes it: MIDI channel, sync, click, dreams, where dreams sprout,
  *   grafts, VIBE LINK. HOME or GLO: back.
  *   MASTER, MIDI in and out, a MIDI clock (the backdrop follows a master), pitch bend, CC 7, USB: as Dinghy
+ * A first power-on (nothing in flash) grows a starter tree that already plays, another one on every FM-1
+ * (bonsai_grow_starter, boot_seed), and saves it at once.
  * The tree is kept in flash (tree_save): the pool with its counts and dreams, the water, the day, the weather, the
  * size, the octave, the root, the options, the pot's loop; the backdrop's style and level with Dinghy's settings.
  *
@@ -111,7 +113,7 @@ static tree_rec_t tree_rec;
 static uint32_t tree_seq, tree_blob;            /* the newest save's number, and the blob it is in */
 static uint32_t tree_dirty, tree_t;
 
-static int tree_load(bonsai_t *s)               /* 0: the saved tree; -1: none (a seedling) */
+static int tree_load(bonsai_t *s)               /* 0: the saved tree; -1: none (*s is a seedling) */
 {
     uint32_t i, best = 2, seq[2] = {0, 0}, k;
     for (i = 0; i < 2u; i++)
@@ -141,6 +143,29 @@ static void tree_save(const bonsai_t *s)
 }
 static void tree_touch(void) { tree_dirty = 1; tree_t = fm1_ms; }   /* the tree changed: save it when it has settled */
 
+/* ---- the seed of the starter tree (bonsai_grow_starter), for a power-on that finds no tree in flash: so that no two
+ * FM-1s grow the same one. The chip has no random number generator; what differs from one power-on to the next is
+ * the noise in the low bits of its ADC (the battery's divider and the MASTER knob, hal/fm1_adc.h) and how long each
+ * conversion and the start so far took, in ticks of the 24 MHz timer (hal/fm1_time.h). 24 readings, hashed (FNV-1a
+ * and a shift) with the tick count at each. Main loop only (platform_poll reads the same ADC). On the host the seed
+ * is fixed: the tests and the screenshots stay the same. */
+#define STARTER_SEED 2024u                      /* the host's, and the chip's if all of the above came to 0 */
+static uint32_t boot_seed(void)
+{
+#ifdef DINGHY_HOST
+    return STARTER_SEED;
+#else
+    uint32_t h = 2166136261u, i;
+    for (i = 0; i < 24u; i++) {
+        uint32_t a = (uint32_t)fm1_adc_read(i & 1u ? FM1_ADC_MASTER : FM1_ADC_BATT);   /* (-1, a timeout, is hashed too) */
+        h = (h ^ a ^ (fm1_ticks() << 10)) * 16777619u;
+        h ^= h >> 13;
+    }
+    h ^= fm1_ms * 2654435761u;
+    return h ? h : STARTER_SEED;
+#endif
+}
+
 /* ---- the panel's state (main loop) */
 enum { SC_TREE, SC_POT, SC_CAN, SC_GLOBAL };    /* the screen */
 static bonsai_t bs;
@@ -151,6 +176,7 @@ static int8_t hand[BN_MAX_PHRASE];              /* the can: the keys played, sem
 static uint32_t nhand;
 static char note_txt[48];
 static uint32_t sounding = BN_NONE, walk_live;  /* the branch that sounds now; the ISR plays bs.walk (not a can's note) */
+static uint32_t walk_lit;                       /* the last walk still plays: the tree shows it lit (tree_draw) */
 static uint32_t prog_dirty = 1, set_dirty, set_t;   /* the backdrop's programme has to go to the ISR again; the settings changed */
 static const uint16_t BRIGHT[BN_NWEATHER] = {14603, 14603, 14603, 18775, 9387, 7301, 31291};   /* the FM index a note
                                                  * starts with: the prototype's bright / 2 rad * 2^32 / 2 pi / 32768 */
@@ -201,6 +227,9 @@ static void changed(void)                       /* the tree, the weather or the 
     tree_touch();
     prog_dirty = 1;
     d_all();
+#ifdef DINGHY_HOST
+    if (getenv("DINGHY_TREE_LOG")) printf("%6u ms  tree: %u branches, size %d/256\n", fm1_ms, bonsai_alive(&bs), lf);
+#endif
 }
 static void set_changed(void) { set_dirty = 1; set_t = fm1_ms; }
 
@@ -297,6 +326,7 @@ static void on_key(int32_t key)                 /* a key, in semitones from midd
                                                  * save; the walk's random numbers alone are not) */
     bonsai_play(&bs, key);                      /* a walk from the trunk, and the ISR plays it in 16ths */
     walk_live = 1;
+    walk_lit = 1;
     seq_send(bs.walk.notes, bs.walk.nnotes, 661500u / BN_WEATHER[bs.weather].bpm, BRIGHT[bs.weather], BN_WEATHER[bs.weather].swing);   /* 44100 * 60 / 4 / bpm */
     d_tree();
 }
@@ -417,7 +447,7 @@ static void knob(uint32_t k, int32_t e)         /* KNOB 1..4 (k 0..3), PRESETS (
         arm_until = 0; note_until = 0;
         d_bot();
         break;
-    case 1:                                     /* the weather: the wind leans the tree, the frost pales its leaves */
+    case 1:                                     /* the weather: the wind leans the tree, the frost whitens its foliage */
         bonsai_weather_step(&bs, e);
         weather_set();
         changed();
@@ -462,12 +492,19 @@ static void app_main(void)
     click_on = set.click;
     bd_style = set.style; bd_level = set.level;
     link_set(set.link);
-    bonsai_init(&bs, 2024);                     /* a seedling: only the trunk; or the tree that was saved */
-    if (!tree_load(&bs)) seeded = 1;            /* (its chances are its own already) */
+    bonsai_init(&bs, 2024);
+    if (!tree_load(&bs)) seeded = 1;            /* the tree that was saved (its chances are its own already) */
+    else {                                      /* none: a starter tree grows, another one on every FM-1, and is saved at
+                                                 * once (nothing sounds yet), so that it is this tree again after a
+                                                 * power cycle, whatever is done or not done before */
+        bonsai_grow_starter(&bs, boot_seed());
+        bs.octave = (int8_t)set.oct;
+        tree_save(&bs);
+    }
     bs.octave = (int8_t)set.oct;
 #ifdef DINGHY_HOST
     if (seeded) printf("tree loaded: save %u in blob %u, %u branches, day %u, water %d, %s\n", tree_seq, tree_blob, bonsai_alive(&bs), bs.day, bs.water, BN_WEATHER[bs.weather].name);
-    else printf("tree: nothing saved, a seedling\n");
+    else printf("tree: nothing saved, a starter tree grown: %u branches, used %d times\n", bonsai_alive(&bs), bs.n[0].c);
 #endif
     weather_set();
     tree_layout();
@@ -615,6 +652,8 @@ static void app_main(void)
         st = walk_live && st && st <= bs.walk.nnotes ? bs.walk.notes[st - 1u].node : BN_NONE;
         if (st < BN_MAX_NODES && !bs.n[st].alive) st = BN_NONE;
         if (st != snd_seen) { d_node(snd_seen); d_node(st); snd_seen = sounding = st; }
+        st = walk_live && (sq_run || sq_gen != sq_seen);   /* the walk plays on: its thread and pads are lit; over: they go out */
+        if (st != walk_lit) { walk_lit = st; d_tree(); }
 
         /* the room: the window's weather moves a few times a second (the glass alone is sent); the whole room is
          * drawn again only when the light has changed; the can rises, fills and pours */

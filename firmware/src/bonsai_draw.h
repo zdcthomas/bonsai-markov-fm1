@@ -9,7 +9,8 @@
  * its buffer, so g_begin() waits for it (lcd_sync, which runs LCD_IDLE meanwhile) before anything is drawn.
  *
  * Shapes take whole pixels, or sixteenths of a pixel where a "4" is in the name (scaled drawings): a pixel is
- * painted when its centre is inside. Alpha is 0..32 (32: opaque). Integers only. */
+ * painted when its centre is inside. Alpha is 0..32 (32: opaque). g_stip stipples whatever is drawn while it is set
+ * (the tree's foliage). Integers only. */
 
 #define G_W 240
 #define G_H 240
@@ -39,6 +40,8 @@ static uint16_t g_blend(uint16_t d, uint16_t c, uint32_t a)   /* RGB565 d toward
     x = ((x * (32u - a) + y * a) >> 5) & 0x07E0F81Fu;   /* (the three fields apart, five spare bits each) */
     return (uint16_t)(x | x >> 16);
 }
+static uint32_t g_stip;                         /* 1, 2: only every other pixel is painted, a checkerboard (its two phases;
+                                                 * opaque): stippled foliage. Set it, draw, set it back to 0 */
 static void g_span(int32_t x0, int32_t x1, int32_t y, uint16_t c, uint32_t a)   /* x0 <= x < x1 on row y */
 {
     uint16_t *p, sc = swap16(c);
@@ -47,6 +50,11 @@ static void g_span(int32_t x0, int32_t x1, int32_t y, uint16_t c, uint32_t a)   
     if (x1 > gx1) x1 = gx1;
     if (x0 >= x1) return;
     p = cv_px + (uint32_t)y * G_W + (uint32_t)x0;
+    if (g_stip) {
+        if ((((uint32_t)(x0 + y)) ^ g_stip) & 1u) { x0++; p++; }
+        for (; x0 < x1; x0 += 2, p += 2) *p = sc;
+        return;
+    }
     if (a >= 32u) for (; x0 < x1; x0++) *p++ = sc;
     else for (; x0 < x1; x0++, p++) *p = swap16(g_blend(swap16(*p), c, a));
 }

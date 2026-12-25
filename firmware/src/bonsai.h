@@ -13,6 +13,7 @@
  *   trim     a branch and all above it go; every branch below loses its count
  *   pot      the chord loop under the tree: up to 8 stones, each a chord (degree = the garden object, material = the
  *            chord's colour, 1, 2 or 4 bars); a soil is a loop to start from. The backdrop's pad plays it
+ *   starter  bonsai_grow_starter: the tree of a first power-on, grown from made-up phrases watered like a player's
  *   save     bonsai_pack / bonsai_unpack: all of it that should survive a power-off, as bytes with a version */
 #ifndef BONSAI_H
 #define BONSAI_H
@@ -30,6 +31,7 @@
 #define BN_NMAT 6
 #define BN_NSOIL 4
 #define BN_SOIL_OWN 255u                        /* the loop is the player's own, no soil's */
+#define BN_STARTER_NODES 40u                    /* the most branches a starter tree has (bonsai_grow_starter) */
 #define BN_SAVE_VER 1u                          /* the packed format; another version reads as "nothing saved" */
 #define BN_SAVE_HEAD 32u
 #define BN_SAVE_NODE 15u
@@ -117,6 +119,8 @@ typedef struct {
 } bn_day_t;
 
 void bonsai_init(bonsai_t *s, uint32_t seed);                  /* a seedling: only the trunk (the root note) */
+void bonsai_grow_starter(bonsai_t *s, uint32_t seed);          /* a young tree that already plays: 6..12 made-up phrases
+                                                                * watered on a seedling; the same seed, the same tree */
 void bonsai_play(bonsai_t *s, int32_t key);                    /* a walk from that key -> s->walk */
 void bonsai_water(bonsai_t *s, const bn_note_t *notes, uint32_t n, bn_water_t *r);
 int bonsai_trim(bonsai_t *s, uint32_t id);                     /* 0 = cut; -1 the trunk, -2 no such branch */

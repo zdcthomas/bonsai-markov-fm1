@@ -1,4 +1,4 @@
-# Bonsai Markov, saving: build a tree, let it settle, and the tree is in the store (tests/run_tests.sh starts the app
+# Bonsai Markov, saving: grow the starter tree further (it was saved at the start: save 1), let it settle, and the tree is in the store (tests/run_tests.sh starts the app
 # again on the same store with tests/scripts/bonsai_load.txt: the power cycle).
 # REC, b3 5 6 1', REC; REC, b3 5 4 2, REC; a day (a dream); the weather to RAIN; OCT+; a walk from G
 300 btn 13

@@ -7,8 +7,16 @@ from the trunk, picks a branch at every fork by how often you taught it, and pla
 key. Days pass: the tree dreams new branches while it has water and forgets its least-used ones when it is dry. The
 weather changes how the walks choose and how fast they play. The tree, its pot and your settings are kept in flash.
 
+The first time it is switched on there is a tree already: a young bonsai grown from 6 to 12 made-up phrases, so the
+keys play at once. Every FM-1 grows another one (the seed is the noise of its ADC and its timer at that power-on),
+and it is saved at once: it is your tree from then on, to water, trim and let dream.
+
 Under the walks the weather plays a backdrop from the chord loop in the tree's pot: a pad, drums, rain, wind or
-thunder. The screen is the room the tree stands in: the window shows the time of day and the weather.
+thunder. The screen is the room the tree stands in: the window shows the time of day and the weather. The tree is
+drawn as a bonsai: a trunk that sways and tapers, with bark and roots in the moss; branches left and right of it, as
+thick as they are used; a pad of foliage where phrases end, bigger the more of them (a dream's is blossom, frost
+whitens them, thirst yellows them). The last walk is a thread of light along its branches, and while it plays its
+pads are lit; the ring marks the selected branch.
 
 This is a fork of [Dinghy](https://github.com/zvenson/dinghy) (zvenson), the base firmware for building your own on:
 everything below the line is Dinghy's own README and still holds for this fork (the build, the host mode, the
@@ -18,10 +26,11 @@ tests, updates, the USB rescue with **OCT-** held at power-on, MIDI, USB audio).
 firmware/src/bonsai.c, .h     <- the model: the tree, the walks, days, the pot's chord loop, saving. No hardware in it
 firmware/src/bonsai_snd.h     <- the sound, all of it in the audio interrupt: FM walks, pad, drums, textures
 firmware/src/bonsai_draw.h    <- the screen as one picture in RAM; only the rectangle that changed is sent
-firmware/src/bonsai_scene.h   <- the tree, the pot screen, the GLOBAL page, the two text lines
+firmware/src/bonsai_scene.h   <- the tree (its layout as a bonsai, wood, foliage), the pot screen, GLOBAL, the two text lines
 firmware/src/bonsai_room.h    <- the room, the window's sky and weather, the watering can
 firmware/src/dinghy.c         <- the panel, and what holds it together, on Dinghy's platform
 tests/bonsai_test.c           <- the model's tests; tests/scripts/bonsai*.txt run the instrument on the host
+                                 (bonsai_look.txt: the tree at every size, from the starter to a full pot to a seedling)
 ```
 
 ### The controls
@@ -54,12 +63,14 @@ or two notes a branch, the octave, the root, the three switches and the pot's lo
 change, when nothing sounds and the transport is stopped (an erase stalls the sound): never while the backdrop plays,
 so stop it before switching off. Saves alternate between two blobs with a running number; a save that is cut off by
 the power leaves the one before it readable. The record carries a version; a missing, damaged or newer record starts
-a seedling.
+a new starter tree (the first power-on's: `bonsai_grow_starter` in bonsai.c, at most 40 of the 96 branches, saved
+before anything else happens). There is no reset to a seedling: trim the trunk's branches to get one.
 
 Measured in fm1-emu with `FM1_STRICT=1` (`perf[]` in dinghy.c, read from a RAM dump): the audio interrupt takes at
-most 0.81 ms of its 5.8 ms in the worst case (storm, pad + beat, a walk on four voices); a full screen is 88 ms over
-SPI, the room without the two text lines 75 ms, the window's glass alone 11 ms (sent 4 to 10 times a second, by the
-weather), a marker or a ring a few ms.
+most 0.81 ms of its 5.8 ms in the worst case (storm, pad + beat, a walk on four voices); a full screen is 84 ms over
+SPI with the starter tree and 98 ms with a full pot (96 branches), the window's glass alone 11 ms (sent 4 to 10
+times a second, by the weather; only what of the tree reaches into it is drawn again), a marker or a ring a few ms. Drawing is the main
+loop's: the audio interrupt goes over it, and no audio half was late in a 20 s run of walks on a full tree.
 
 | | |
 | --- | --- |

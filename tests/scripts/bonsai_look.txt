@@ -1,0 +1,231 @@
+# Bonsai Markov, the look of the tree at every size (tests/run_tests.sh; the pictures are build/host/dinghy-<ms>.png):
+# the starter tree of a first power-on, a walk on it while it plays, the ring on a branch, the armed trim; then 11
+# phrases watered and days of storm (dreams) until the pot is nearly full: a large tree, a walk on it, the ring;
+# then every branch of the trunk trimmed: a seedling; and one phrase watered on that: a young tree.
+# Made by a script (random phrases, a fixed seed); keys: bit 0 = F3, C4 = 0x80. Buttons: 13 REC, 11 SEQ, 6 EDIT,
+# 8 HOME. Encoders: 2 KNOB 1, 3 KNOB 2.
+300 shot
+500 keys 0x80
+600 keys 0
+1000 shot
+4000 enc 2 9
+4200 shot
+4300 btn 6
+4500 shot
+4700 btn 8
+4800 enc 2 -9
+5000 btn 13
+5100 keys 0x400
+5140 keys 0
+5180 keys 0x200
+5220 keys 0
+5260 keys 0x20
+5300 keys 0
+5340 keys 0x80
+5380 keys 0
+5420 keys 0x200
+5460 keys 0
+5500 keys 0x4000
+5540 keys 0
+5580 keys 0x20000
+5620 keys 0
+5660 btn 13
+5780 btn 13
+5880 keys 0x400
+5920 keys 0
+5960 keys 0x200
+6000 keys 0
+6040 keys 0x400
+6080 keys 0
+6120 keys 0x1000
+6160 keys 0
+6200 keys 0x400
+6240 keys 0
+6280 btn 13
+6400 btn 13
+6500 keys 0x400
+6540 keys 0
+6580 keys 0x200
+6620 keys 0
+6660 keys 0x20
+6700 keys 0
+6740 keys 0x80
+6780 keys 0
+6820 keys 0x200
+6860 keys 0
+6900 keys 0x80
+6940 keys 0
+6980 keys 0x200
+7020 keys 0
+7060 keys 0x4000
+7100 keys 0
+7140 btn 13
+7260 btn 13
+7360 keys 0x400
+7400 keys 0
+7440 keys 0x200
+7480 keys 0
+7520 keys 0x20
+7560 keys 0
+7600 keys 0x80
+7640 keys 0
+7680 keys 0x200
+7720 keys 0
+7760 keys 0x4000
+7800 keys 0
+7840 keys 0x400
+7880 keys 0
+7920 keys 0x4000
+7960 keys 0
+8000 btn 13
+8120 btn 13
+8220 keys 0x400
+8260 keys 0
+8300 keys 0x1000
+8340 keys 0
+8380 keys 0x4000
+8420 keys 0
+8460 keys 0x20000
+8500 keys 0
+8540 keys 0x400000
+8580 keys 0
+8620 btn 13
+8740 btn 13
+8840 keys 0x400
+8880 keys 0
+8920 keys 0x4000
+8960 keys 0
+9000 keys 0x1000
+9040 keys 0
+9080 keys 0x10000
+9120 keys 0
+9160 keys 0x200000
+9200 keys 0
+9240 keys 0x20000
+9280 keys 0
+9320 btn 13
+9440 btn 13
+9540 keys 0x400
+9580 keys 0
+9620 keys 0x1000
+9660 keys 0
+9700 keys 0x400
+9740 keys 0
+9780 keys 0x1000
+9820 keys 0
+9860 keys 0x10000
+9900 keys 0
+9940 keys 0x1000
+9980 keys 0
+10020 btn 13
+10140 btn 13
+10240 keys 0x400
+10280 keys 0
+10320 keys 0x1000
+10360 keys 0
+10400 keys 0x400
+10440 keys 0
+10480 keys 0x80
+10520 keys 0
+10560 keys 0x400
+10600 keys 0
+10640 btn 13
+10760 btn 13
+10860 keys 0x20
+10900 keys 0
+10940 keys 0x200
+10980 keys 0
+11020 keys 0x80
+11060 keys 0
+11100 keys 0x20
+11140 keys 0
+11180 keys 0x10
+11220 keys 0
+11260 keys 0x20
+11300 keys 0
+11340 keys 0x400
+11380 keys 0
+11420 keys 0x1000
+11460 keys 0
+11500 btn 13
+11620 btn 13
+11720 keys 0x400
+11760 keys 0
+11800 keys 0x1000
+11840 keys 0
+11880 keys 0x4000
+11920 keys 0
+11960 keys 0x20000
+12000 keys 0
+12040 keys 0x10000
+12080 keys 0
+12120 keys 0x1000
+12160 keys 0
+12200 btn 13
+12320 btn 13
+12420 keys 0x400
+12460 keys 0
+12500 keys 0x4000
+12540 keys 0
+12580 keys 0x1000
+12620 keys 0
+12660 keys 0x4000
+12700 keys 0
+12740 keys 0x80000
+12780 keys 0
+12820 keys 0x20000
+12860 keys 0
+12900 keys 0x80000
+12940 keys 0
+12980 keys 0x20000
+13020 keys 0
+13060 btn 13
+13180 btn 8
+15980 shot
+16180 enc 3 6
+16380 btn 11
+16680 btn 11
+16980 btn 11
+17280 btn 11
+17580 btn 11
+17880 btn 11
+18180 btn 11
+18480 btn 11
+18780 btn 11
+19080 enc 3 -6
+21880 shot
+22080 keys 0x80
+22180 keys 0
+22580 shot
+26080 enc 2 23
+26280 shot
+26480 enc 3 5
+26780 shot
+26980 enc 3 -5
+27280 enc 2 -23
+27480 enc 2 1
+27580 btn 6
+27730 btn 6
+27980 enc 2 1
+28080 btn 6
+28230 btn 6
+28480 enc 2 1
+28580 btn 6
+28730 btn 6
+28980 enc 2 1
+29080 btn 6
+29230 btn 6
+30980 shot
+31180 btn 13
+31280 keys 0x400
+31320 keys 0
+31360 keys 0x4000
+31400 keys 0
+31440 keys 0x10000
+31480 keys 0
+31520 keys 0x80000
+31560 keys 0
+31600 btn 13
+31720 btn 8
+34520 shot
+34820 end

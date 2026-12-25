@@ -638,6 +638,105 @@ uint32_t bonsai_stone_at(const bonsai_t *s, int32_t bar, uint32_t *offset)
     return 0;
 }
 
+/* ---- the starter: the tree a first power-on begins with (not in the JS, which starts from its worked example).
+ * 6 to 12 phrases of 3 to 8 notes, made up here and watered with bonsai_water like a player's, so the invariant
+ * holds by the same code. Every walk begins on the trunk (the root); a phrase goes on from there mostly by steps,
+ * with a few leaps, and ends on a chord tone (1, b3, 5), its last note a quarter. A phrase often follows the
+ * branches that are there before it leaves them (more often near the trunk: two or three openings, forks further
+ * up), and some phrases are watered two or three times, so the branches differ in thickness. At most
+ * BN_STARTER_NODES branches: room to grow. The same seed grows the same tree. */
+static uint32_t bn_mix(uint32_t x)              /* seeds that differ by a bit give trees that have nothing in common */
+{
+    x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16;
+    return x;
+}
+static int bn_chord_tone(int32_t d) { int32_t m = bn_mod7(d); return m == 0 || m == 2 || m == 4; }
+static uint32_t bn_pick_kid(bonsai_t *s, uint32_t n, uint32_t chord_only)   /* a child by its count; BN_NONE: none */
+{
+    const bn_node_t *a = &s->n[n];
+    uint32_t tot = 0, cum = 0, i, t;
+    for (i = 0; i < a->nkids; i++)
+        if (!chord_only || bn_chord_tone(s->n[a->kids[i]].ph[0].d)) tot += (uint32_t)s->n[a->kids[i]].c;
+    if (!tot) return BN_NONE;
+    t = bn_scale(bn_rnd(s), tot);
+    for (i = 0; i < a->nkids; i++)
+        if (!chord_only || bn_chord_tone(s->n[a->kids[i]].ph[0].d)) {
+            cum += (uint32_t)s->n[a->kids[i]].c;
+            if (t < cum) return a->kids[i];
+        }
+    return BN_NONE;
+}
+static uint32_t bn_starter_phrase(bonsai_t *s, bn_note_t *ph, uint32_t want, uint32_t room)   /* room: new branches allowed */
+{
+    static const uint32_t FOLLOW[4] = {1717986918u, 3006477107u, 2362232012u, 1717986918u};   /* 0.4 0.7 0.55 0.4 */
+    uint32_t n = 0, len = 0, fresh = 0, i;
+    int32_t d = 0;
+    while (len < BN_MAX_PHRASE) {
+        uint32_t nk = n != BN_NONE ? s->n[n].nkids : 0u, left = room - fresh, make, last, pick = BN_NONE, x;
+        make = left && nk < BN_MAX_KIDS && (n == BN_NONE || len + left >= 3u);   /* (never a phrase under 3 notes) */
+        last = len + 1u >= want;
+        if (nk) {                               /* follow a branch that is there? The last note: only onto a chord tone */
+            pick = bn_pick_kid(s, n, last);
+            if (pick == BN_NONE) {
+                if (!make) { pick = bn_pick_kid(s, n, 0); want = len + 2u; }   /* no way to end here: a note longer */
+            } else if (make && nk < (last ? BN_MAX_KIDS : 3u) && !(len == 0u && nk >= 2u && bn_rnd(s) < 3006477107u)
+                       && bn_rnd(s) >= FOLLOW[len < 4u ? len : 3u]) pick = BN_NONE;
+        }
+        if (pick == BN_NONE) {
+            int32_t e = d, k;
+            if (!make) break;                   /* the end of a branch and no room: the phrase ends here, as one did before */
+            x = bn_rnd(s);
+            if (left <= 1u) { last = 1; want = len + 1u; }   /* the last branch there is room for: the phrase ends on it */
+            if (last) {                         /* the nearest chord tones, one side first */
+                for (k = 1; k <= 4 && e == d; k++) {
+                    int32_t a = x & 1u ? d + k : d - k, b = x & 1u ? d - k : d + k;
+                    if (a >= -3 && a <= 9 && bn_chord_tone(a)) e = a;
+                    else if (b >= -3 && b <= 9 && bn_chord_tone(b)) e = b;
+                }
+            } else {                            /* a step 0.4 up 0.36 down, a third 0.08 0.07, a fourth 0.03 0.03, a fifth up */
+                k = x < 1717986918u ? 1 : x < 3264175144u ? -1 : x < 3607772528u ? 2 : x < 3908420239u ? -2
+                    : x < 4037269258u ? 3 : x < 4166118277u ? -3 : 4;
+                e = d + k;
+                if (e < -3 || e > 9) e = d - k; /* (the register of a walk: a fourth below the root to a tenth above) */
+            }
+            d = e;
+            x = bn_rnd(s);
+            ph[len].d = (int8_t)d;
+            ph[len].l = last ? 4 : x < 1073741824u ? 1 : x < 3865470566u ? 2 : 4;   /* a 16th 0.25, an eighth 0.65, a quarter */
+            pick = BN_NONE;
+            for (i = 0; i < nk; i++)
+                if (s->n[s->n[n].kids[i]].ph[0].d == d) pick = s->n[n].kids[i];   /* (it met a branch after all) */
+            if (pick == BN_NONE) fresh++;
+            n = pick;
+        } else {
+            n = pick;
+            ph[len] = s->n[n].ph[0];
+            d = ph[len].d;
+        }
+        len++;
+        if (len >= want) break;
+    }
+    return len;
+}
+void bonsai_grow_starter(bonsai_t *s, uint32_t seed)
+{
+    static const uint8_t WANT[10] = {3, 4, 4, 5, 5, 5, 6, 6, 7, 8};
+    bn_note_t ph[BN_MAX_PHRASE];
+    uint32_t phrases, i, k, n, reps, alive;
+    bonsai_init(s, bn_mix(seed ? seed : 2024u));
+    phrases = 6u + bn_scale(bn_rnd(s), 7);      /* 6..12 */
+    for (i = 0; i < phrases; i++) {
+        alive = bonsai_alive(s);
+        n = bn_starter_phrase(s, ph, i ? WANT[bn_scale(bn_rnd(s), 10)] : 5u + bn_scale(bn_rnd(s), 3),
+                              alive < BN_STARTER_NODES ? BN_STARTER_NODES - alive : 0u);
+        reps = i ? 1u : 2u;                     /* the first phrase is the tree's theme: twice at least */
+        if (bn_rnd(s) < 1503238553u) reps += 1u + (bn_rnd(s) < 1288490189u);   /* 0.35: again, 0.3 of those: once more */
+        for (k = 0; k < reps; k++) bonsai_water(s, ph, n, 0);
+    }
+    s->water = 60;                              /* a fresh tree: day 1, calm, water for four calm days */
+    s->nwatered = 0;                            /* (nothing was "just watered": no glow) */
+}
+
 /* ---- saving. Bytes, little endian, no padding, so the record is the same on the chip and on the host:
  *   0  'B' 'N'     2  BN_SAVE_VER     3  bit 0 dreams, 1 dreams placed evenly, 2 grafts, 3 two-note branches
  *   4  rng (4)     8  day (4)         12 water   13 weather   14 root   15 octave   16 selected

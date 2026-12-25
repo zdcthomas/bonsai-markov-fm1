@@ -4,7 +4,7 @@
 # (both boards write the same build/ intermediates; the tests expect the FM-1 binaries):
 #   BOARD=smk37 sh build.sh; BOARD=smk37 MODEL=elite sh build.sh; BOARD=smk37 MODEL=mke sh build.sh; sh build.sh
 #   sh tests/run_tests.sh
-# Bonsai's model (tests/bonsai_test.c: the tree, the pot, saving), its host scripts (the tree; saving across a power cycle), the FM-1 app on the host (tests/run_host.sh), MIDI and the SMK-37 on the host (tests/scripts), the flash map, the
+# Bonsai's model (tests/bonsai_test.c: the tree, the pot, saving, the starter tree), its host scripts (the tree; its look; a first power-on; saving across a power cycle), the FM-1 app on the host (tests/run_host.sh), MIDI and the SMK-37 on the host (tests/scripts), the flash map, the
 # update path (ota.c, the loader, tools/fm1_install.py; from the fm1-to-smk37 kit's reference layer,
 # genkigenki/sloop-fm1 smk37) and the packages.
 set -e
@@ -19,16 +19,30 @@ run() { echo "== $1"; shift; "$@" || fail=1; }
 [ -f build/bonsai.fwsc ] || { echo "run ./build.sh first"; exit 1; }
 
 $CC -Ifirmware/src -o "$OUT/bonsai_test" tests/bonsai_test.c firmware/src/bonsai.c -lm
-run "Bonsai model (bonsai.c): the worked example's odds, dreams, trim, dry days, count^k, the pot, saving, 200000 random actions" "$OUT/bonsai_test"
-run "Bonsai on the host: water two phrases, walks, select, trim, days, the weather" sh tests/run_host.sh tests/scripts/bonsai.txt
+run "Bonsai model (bonsai.c): the worked example's odds, dreams, trim, dry days, count^k, the pot, saving, the starter tree, 200000 random actions" "$OUT/bonsai_test"
+run "Bonsai on the host: the starter tree, water two phrases, walks, select, trim, days, the weather" sh tests/run_host.sh tests/scripts/bonsai.txt
 # a power cycle: the app twice on one store file (tests/host.c DINGHY_STORE); the second start finds the first one's tree
 save_test() {
     rm -f "$OUT/store.bin"
     DINGHY_STORE="$OUT/store.bin" sh tests/run_host.sh tests/scripts/bonsai_save.txt > "$OUT/save1.log" || return 1
     DINGHY_STORE="$OUT/store.bin" sh tests/run_host.sh tests/scripts/bonsai_load.txt > "$OUT/save2.log" || return 1
-    grep -q "tree: nothing saved, a seedling" "$OUT/save1.log" && grep -q "blob 0 saved (1480 B)" "$OUT/save1.log" &&
-        grep "tree loaded: save 1 in blob 0, 8 branches, day 2, water 75, RAIN" "$OUT/save2.log" &&
-        grep "blob 1 saved (1480 B)" "$OUT/save2.log"
+    # (the starter tree went to blob 0 at the start; the script's tree is save 2, in blob 1)
+    grep -q "tree: nothing saved, a starter tree grown: 36 branches" "$OUT/save1.log" && grep -q "blob 1 saved (1480 B)" "$OUT/save1.log" &&
+        grep "tree loaded: save 2 in blob 1, 43 branches, day 2, water 85, RAIN" "$OUT/save2.log" &&
+        grep "blob 0 saved (1480 B)" "$OUT/save2.log"
+}
+# a first power-on: a starter tree grows and is saved before anything else; the next start has that tree
+first_test() {
+    rm -f "$OUT/first.bin"
+    DINGHY_STORE="$OUT/first.bin" sh tests/run_host.sh tests/scripts/bonsai_first.txt > "$OUT/first1.log" || return 1
+    DINGHY_STORE="$OUT/first.bin" sh tests/run_host.sh tests/scripts/bonsai_first.txt > "$OUT/first2.log" || return 1
+    grep -q "     0 ms  blob 0 saved (1480 B)" "$OUT/first1.log" && grep "tree: nothing saved, a starter tree grown: 36 branches, used 11 times" "$OUT/first1.log" &&
+        grep "tree loaded: save 1 in blob 0, 36 branches, day 1, water 60, CALM" "$OUT/first2.log" && ! grep -q "saved" "$OUT/first2.log"
+}
+# the tree's look at every size: the script's tree fills the pot, is trimmed to a seedling, grows again
+look_test() {
+    DINGHY_TREE_LOG=1 sh tests/run_host.sh tests/scripts/bonsai_look.txt > "$OUT/look.log" || return 1
+    grep "tree: 89 branches" "$OUT/look.log" | tail -1 && grep "tree: 1 branches, size 256/256" "$OUT/look.log" && grep "tree: 5 branches" "$OUT/look.log"
 }
 pot_test() {
     sh tests/run_host.sh tests/scripts/bonsai_pot.txt > "$OUT/pot.log" || return 1
@@ -37,6 +51,8 @@ pot_test() {
 run "Bonsai's pot and backdrop on the host: the chord loop, PLAY, every weather's backdrop, a day after 16 bars" pot_test
 run "Bonsai's room on the host: the can rises, fills and pours, the sky through a night (SEQ, PLAY), every weather, grafts" sh tests/run_host.sh tests/scripts/bonsai_room.txt
 run "Bonsai saving on the host: a tree, a power cycle, the tree is back; the next save goes to the other blob" save_test
+run "Bonsai's first power-on on the host: a starter tree grows and is saved at once; after a power cycle it is that tree" first_test
+run "Bonsai's look on the host: the starter tree, a walk, the ring; a tree that fills the pot; a seedling; a young tree" look_test
 run "FM-1 app on the host: the default script plays, screens and sound" sh tests/run_host.sh
 run "SMK-37 app on the host: the default script" env BOARD=smk37 sh tests/run_host.sh
 run "FM-1 MIDI: USB, the TRS jack, a clock, the channel" sh tests/run_host.sh tests/scripts/midi.txt

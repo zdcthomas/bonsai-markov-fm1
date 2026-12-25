@@ -1,4 +1,4 @@
-# Bonsai Markov, after a power cycle on the store bonsai_save.txt left: the tree is back. Then one more phrase, saved
+# Bonsai Markov, after a power cycle on the store bonsai_save.txt left: the tree is back (save 2). Then one more phrase, saved
 # to the other blob.
 500 shot
 1000 btn 13

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* Bonsai Markov's model on the host (firmware/src/bonsai.c): the worked example, the weights, a trim, a dry day,
- * the pot's chord loop, saving (pack, unpack, the same tree; damaged records), and a long random run that checks the invariant (count >= the children's counts) and the pool after every action.
+ * the pot's chord loop, saving (pack, unpack, the same tree; damaged records), the starter tree, and a long random run that checks the invariant (count >= the children's counts) and the pool after every action.
  *   cc -Ifirmware/src -o build/host/bonsai_test tests/bonsai_test.c firmware/src/bonsai.c -lm && build/host/bonsai_test */
 #include <math.h>
 #include <stdio.h>
@@ -369,6 +369,89 @@ static void saving(void)
     printf("  20000 damaged records: %u refused, %u read as another sound tree (the store's CRC catches those)\n", refused, taken);
 }
 
+/* the starter tree (bonsai_grow_starter): sound, inside its limits, the same for the same seed, another for another
+ * seed; its phrases start from the root by steps, end on chord tones, share their openings; a walk on it plays */
+static void starter(void)
+{
+    static bonsai_t a, b;
+    static uint8_t pa[BN_SAVE_MAX], pb[BN_SAVE_MAX], prev[BN_SAVE_MAX];
+    uint32_t seed, i, k, nprev = 0, differ = 0, trees = 2000, nodes = 0, least = BN_MAX_NODES, most = 0, forks2 = 0, thick = 0;
+    uint32_t steps = 0, leaps = 0, notes = 0, shortest = 99, longest = 0, tips = 0;
+    for (seed = 0; seed < trees; seed++) {
+        uint32_t alive, na, nb, forkdepths = 0, maxc = 0, minc = 99, deep = 0, s2 = seed * 2654435761u + (seed >> 3);
+        memset(&a, 0xA5, sizeof a);             /* (it does not depend on what was there) */
+        bonsai_grow_starter(&a, s2);
+        bonsai_grow_starter(&b, s2);
+        na = bonsai_pack(&a, pa); nb = bonsai_pack(&b, pb);
+        CHECK(na == nb && !memcmp(pa, pb, na) && same(&a, &b));        /* the same seed: the same tree */
+        if (seed && (na != nprev || memcmp(pa, prev, na))) differ++;   /* another seed: another tree */
+        memcpy(prev, pa, na); nprev = na;
+        alive = bonsai_alive(&a);
+        CHECK(bonsai_consistent(&a));
+        CHECK(alive >= 6 && alive <= BN_STARTER_NODES && BN_STARTER_NODES <= BN_MAX_NODES / 2);   /* a tree, and room to grow */
+        CHECK(a.day == 1 && a.water == 60 && a.weather == BN_CALM && a.size == 1 && a.selected == 0 && a.nwatered == 0);
+        CHECK(a.dreams == 1 && a.nloop == 2 && a.soil == 0 && a.rng != 0);
+        CHECK(a.n[0].c >= 6 && a.n[0].c <= 36 && a.n[0].nkids >= 1 && a.n[0].nkids <= 3);   /* 6..12 phrases, up to 3 times each */
+        nodes += alive;
+        if (alive < least) least = alive;
+        if (alive > most) most = alive;
+        for (i = 1; i < BN_MAX_NODES; i++) {
+            const bn_node_t *x = &a.n[i];
+            int32_t from, m, st;
+            if (!x->alive) continue;
+            from = a.n[x->parent].ph[0].d;
+            st = x->ph[0].d - from;
+            m = ((x->ph[0].d % 7) + 7) % 7;
+            CHECK(x->nph == 1 && !x->dream && x->born == 1 && x->depth >= 1 && x->depth <= BN_MAX_PHRASE);
+            CHECK(x->ph[0].d >= -3 && x->ph[0].d <= 9 && (x->ph[0].l == 1 || x->ph[0].l == 2 || x->ph[0].l == 4));
+            CHECK(st != 0 && st >= -4 && st <= 4);
+            notes++;
+            if (st == 1 || st == -1) steps++; else leaps++;
+            if (bonsai_ends(&a, i) > 0) {       /* a phrase ends here: on 1, b3 or 5, three notes or more from the trunk */
+                CHECK(m == 0 || m == 2 || m == 4);
+                CHECK(x->depth >= 3);
+                if (x->depth < shortest) shortest = x->depth;
+            }
+            if (!x->nkids) { CHECK(bonsai_ends(&a, i) == x->c); tips++; }
+            if (x->nkids >= 2) forkdepths |= 1u << x->depth;
+            if (x->depth > deep) deep = x->depth;
+            if ((uint32_t)x->c > maxc) maxc = (uint32_t)x->c;
+            if ((uint32_t)x->c < minc) minc = (uint32_t)x->c;
+        }
+        if (a.n[0].nkids >= 2) forkdepths |= 1u;
+        if (deep > longest) longest = deep;
+        CHECK(deep >= 5);                       /* (the theme is 5 notes or more) */
+        CHECK(maxc >= 2 && maxc > minc);        /* thick and thin */
+        for (k = 0, i = 0; i <= BN_MAX_DEPTH; i++) k += forkdepths >> i & 1u;
+        CHECK(k >= 1);
+        if (k >= 2) forks2++;
+        if (maxc >= 4) thick++;
+        for (i = 0; i < 20; i++) {              /* walks play: the root first, then a branch at least, in the key pressed */
+            bonsai_play(&a, (int32_t)(i % 12u));
+            CHECK(a.walk.nnotes >= 2 && a.walk.nnotes <= 1 + BN_MAX_PHRASE && a.walk.notes[0].midi == 60 + (int32_t)(i % 12u));
+            CHECK(a.walk.npath == a.walk.nnotes && a.walk.notes[a.walk.nnotes - 1].l >= 1);
+        }
+        CHECK(bonsai_consistent(&a));
+    }
+    printf("  %u starter trees: %u..%u branches (mean %.1f, %.1f tips), phrases %u..%u notes, steps %.0f %% leaps %.0f %%, "
+           "forks at two levels or more in %.0f %%, a branch used 4 times or more in %.0f %%\n", trees, least, most,
+           (double)nodes / trees, (double)tips / trees, shortest, longest, 100.0 * steps / notes, 100.0 * leaps / notes, 100.0 * forks2 / trees, 100.0 * thick / trees);
+    CHECK(differ == trees - 1);
+    CHECK(least >= 8 && shortest == 3 && longest == BN_MAX_PHRASE);
+    CHECK(steps > leaps * 3 / 2 && leaps * 10 > notes);     /* mostly steps, a few leaps */
+    CHECK(forks2 * 100 > trees * 90);
+    bonsai_grow_starter(&a, 0);                 /* no seed: the fixed one */
+    bonsai_grow_starter(&b, 2024);
+    CHECK(same(&a, &b));
+    for (i = 0; i < 300; i++) {                 /* and it lives on like any tree: days, water, trims, to the pool's limit */
+        bn_day_t day;
+        a.weather = BN_STORM;
+        bonsai_day(&a, &day);
+        if (i % 7u == 3u) bonsai_trim(&a, a.n[0].kids[0]);
+        CHECK(bonsai_consistent(&a) && bonsai_alive(&a) <= BN_MAX_NODES);
+    }
+}
+
 int main(void)
 {
     uint32_t seed, peak = 0, total = 0;
@@ -377,6 +460,7 @@ int main(void)
     printf("weights\n"); weights(); big_counts();
     printf("the pot\n"); pot();
     printf("saving\n"); saving();
+    printf("the starter tree\n"); starter();
     for (seed = 1; seed <= 40; seed++) { stress(seed, 5000, &peak); total += 5000; }
     printf("stress: %u random actions over 40 seeds, invariant and pool checked after each; most branches alive %u of %u\n",
            total, peak, BN_MAX_NODES);

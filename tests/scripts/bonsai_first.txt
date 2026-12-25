@@ -1,0 +1,4 @@
+# Bonsai Markov, a first power-on: nothing is saved, so a starter tree grows (bonsai_grow_starter; on the host from a
+# fixed seed) and is saved at once. tests/run_tests.sh runs this twice on one store: the second start finds that tree.
+300 shot
+600 end
