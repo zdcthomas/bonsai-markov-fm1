@@ -37,6 +37,15 @@ pip3 install mido python-rtmidi
 python3 tools/fm1_install.py bonsai-X.Y.fwsc      # over USB; asks before it writes, then restarts into it
 ```
 
+The release has one package for each device:
+
+| Device | Package |
+| --- | --- |
+| FM-1 | `bonsai-X.Y.fwsc` |
+| SMK-37 Pro | `bonsai-X.Y-smk37.fwsc` |
+| SMK-37 Elite | `bonsai-X.Y-smk37-elite.fwsc` |
+| MKE-P37 | `bonsai-X.Y-smk37-mke.fwsc` |
+
 Keep the cable in until it says done. If an install is cut off, run the same command again: the FM-1 waits in its
 update mode. If a firmware does not start, hold **OCT-** while you switch on for the USB rescue, and install again. To
 go back to M-VAVE's own firmware, use the [FM-1 Firmware Hub](https://thefirmwarehub.com).
@@ -87,11 +96,12 @@ loop's: the audio interrupt goes over it, and no audio half was late in a 20 s r
 
 ## Build it
 
-On Linux (x86-64) with Python 3 and Pillow:
+On Linux (x86-64) with Python 3, Pillow and curl; the host mode and the tests also need a C compiler (`cc`):
 
 ```sh
 tools/ci_setup.sh                # JieLi's toolchain and three SDK files, pinned by SHA-256
 ./build.sh                       # -> build/bonsai.fwsc; fails on what would brick an FM-1
+./build.sh --board smk37         # the SMK-37 Pro's; --model elite or --model mke for the other two
 tests/run_host.sh                # the same firmware on your computer: a WAV and the screens as PNG
 sh tests/run_tests.sh            # all host tests, after a build
 ```
